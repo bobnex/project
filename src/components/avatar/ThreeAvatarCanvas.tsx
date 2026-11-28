@@ -1,48 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
-import { DEFAULT_AVATAR_CONFIG, type AvatarCustomization } from "@/lib/avatar";
+import type { AvatarCustomization } from "@/lib/avatar";
 
 interface ThreeAvatarCanvasProps {
-  customization?: AvatarCustomization | null;
+  customization: AvatarCustomization;
   interactive?: boolean;
-  showControls?: boolean;
   height?: number | string;
   zoom?: number;
   className?: string;
   spinSpeed?: number;
-}
-
-/**
- * Normalizes rounded rectangle drawing to ensure negative widths/heights
- * or older browser canvas implementations never throw an IndexSizeError.
- */
-function drawSafeRoundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  radius: number
-) {
-  let nx = x;
-  let ny = y;
-  let nw = w;
-  let nh = h;
-
-  if (nw < 0) {
-    nx += nw;
-    nw = Math.abs(nw);
-  }
-  if (nh < 0) {
-    ny += nh;
-    nh = Math.abs(nh);
-  }
-
-  const r = Math.min(radius, nw / 2, nh / 2);
-  if (typeof ctx.roundRect === "function") {
-    ctx.roundRect(nx, ny, nw, nh, r);
-  } else {
-    ctx.rect(nx, ny, nw, nh);
-  }
 }
 
 /**
@@ -53,7 +18,6 @@ function drawSafeRoundRect(
 export function ThreeAvatarCanvas({
   customization,
   interactive = true,
-  showControls,
   height = 480,
   zoom = 1,
   className = "",
@@ -65,11 +29,6 @@ export function ThreeAvatarCanvas({
   const [currentZoom, setCurrentZoom] = useState(zoom);
   const isDragging = useRef(false);
   const lastMousePos = useRef({ x: 0, y: 0 });
-
-  // Safe fallback to prevent crashes if custom config is still loading
-  const config = { ...DEFAULT_AVATAR_CONFIG, ...(customization || {}) };
-
-  const displayControls = showControls ?? (interactive && typeof height === "number" && height >= 320);
 
   // Handle touch and mouse rotation
   const handlePointerDown = (e: React.PointerEvent) => {
@@ -149,18 +108,15 @@ export function ThreeAvatarCanvas({
       ctx.ellipse(centerX, centerY + 160 * scale, 130 * scale, 35 * scale, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Aura Particles (if equipped)
-      if (config.vfxAuraId && config.vfxAuraId !== "none") {
-        const particleCount = 20;
-        const auraColor =
-          config.vfxAuraId === "vfx_gold_sparks"
-            ? "rgba(234, 179, 8, "
-            : "rgba(168, 85, 247, ";
-
-        for (let i = 0; i < particleCount; i++) {
-          const t = frame * 0.04 + i * (Math.PI * 2 / particleCount);
-          const r = (60 + Math.sin(t * 3) * 20) * scale;
-          const px = centerX + Math.cos(t) * r;
+      // Active Aura VFX particles
+      if (customization.vfxAuraId) {
+        const auraColor = customization.vfxAuraId.includes("gold")
+          ? "rgba(234, 179, 8, "
+          : "rgba(168, 85, 247, ";
+        for (let i = 0; i < 14; i++) {
+          const t = (frame * 0.03 + (i * Math.PI) / 7) % (Math.PI * 2);
+          const pRadius = (60 + Math.sin(t * 3) * 20) * scale;
+          const px = centerX + Math.cos(t + localRotationY) * pRadius;
           const py = centerY + 140 * scale - ((frame * 2 + i * 35) % (300 * scale));
           const alpha = Math.max(0, 1 - (centerY + 140 * scale - py) / (300 * scale));
 
@@ -185,147 +141,142 @@ export function ThreeAvatarCanvas({
       let outfitBottomColor = "#1f2937";
       let accentColor = "#a855f7";
 
-      if (config.outfitId === "outfit_stealth_ninja") {
+      if (customization.outfitId === "outfit_stealth_ninja") {
         outfitTopColor = "#111827";
         outfitBottomColor = "#0f172a";
         accentColor = "#eab308";
-      } else if (config.outfitId === "outfit_cyber_armor") {
+      } else if (customization.outfitId === "outfit_cyber_armor") {
         outfitTopColor = "#1e1b4b";
         outfitBottomColor = "#312e81";
         accentColor = "#06b6d4";
-      } else if (config.outfitId === "outfit_luxury_suit") {
+      } else if (customization.outfitId === "outfit_luxury_suit") {
         outfitTopColor = "#2e1065";
         outfitBottomColor = "#1e1b4b";
         accentColor = "#f59e0b";
-      } else if (config.outfitId === "outfit_void_lord") {
+      } else if (customization.outfitId === "outfit_void_lord") {
         outfitTopColor = "#09090b";
         outfitBottomColor = "#18181b";
         accentColor = "#f43f5e";
       }
 
       // Back Bling / Wings (rendered behind torso if facing camera)
-      if (config.backBlingId === "back_cyber_wings") {
+      if (customization.backBlingId === "back_cyber_wings") {
         ctx.save();
         ctx.fillStyle = cosY > 0 ? "rgba(6, 182, 212, 0.75)" : "rgba(6, 182, 212, 0.9)";
-        ctx.strokeStyle = "#22d3ee";
-        ctx.lineWidth = 3;
-
-        // Wing Left
         ctx.beginPath();
-        ctx.moveTo(-20 * cosY, -30);
-        ctx.lineTo(-90 * cosY, -90);
-        ctx.lineTo(-65 * cosY, -20);
-        ctx.lineTo(-20 * cosY, 10);
+        // Left Wing
+        ctx.moveTo(-15 * cosY, -30);
+        ctx.lineTo(-85 * cosY - 40, -100);
+        ctx.lineTo(-60 * cosY - 20, -10);
         ctx.closePath();
         ctx.fill();
-        ctx.stroke();
-
-        // Wing Right
+        // Right Wing
         ctx.beginPath();
-        ctx.moveTo(20 * cosY, -30);
-        ctx.lineTo(90 * cosY, -90);
-        ctx.lineTo(65 * cosY, -20);
-        ctx.lineTo(20 * cosY, 10);
+        ctx.moveTo(15 * cosY, -30);
+        ctx.lineTo(85 * cosY + 40, -100);
+        ctx.lineTo(60 * cosY + 20, -10);
         ctx.closePath();
         ctx.fill();
-        ctx.stroke();
         ctx.restore();
       }
 
-      // 1. Legs & Shoes
+      // Legs / Pants
       ctx.fillStyle = outfitBottomColor;
-      // Left Leg
-      ctx.fillRect(-28 + sinY * 5, 45, 20, 80);
-      // Right Leg
-      ctx.fillRect(8 - sinY * 5, 45, 20, 80);
+      ctx.fillRect(-22, 35, 18, 90);
+      ctx.fillRect(4, 35, 18, 90);
 
-      // Footwear
-      ctx.fillStyle = config.shoesId === "shoes_cyber_boots" ? accentColor : "#111827";
-      ctx.fillRect(-30 + sinY * 5, 115, 24, 18);
-      ctx.fillRect(6 - sinY * 5, 115, 24, 18);
+      // Shoes / Footwear
+      ctx.fillStyle = customization.shoesId === "shoes_hover_kicks" ? "#06b6d4" : "#111827";
+      ctx.beginPath();
+      ctx.roundRect(-25, 115, 24, 18, 4);
+      ctx.roundRect(1, 115, 24, 18, 4);
+      ctx.fill();
 
-      // 2. Torso & Armor
+      // Torso / Jacket
       ctx.fillStyle = outfitTopColor;
       ctx.beginPath();
-      drawSafeRoundRect(ctx, -35, -45, 70, 95, 12);
+      ctx.roundRect(-34, -45, 68, 85, 12);
       ctx.fill();
 
-      // Armor chestplate accent
-      ctx.fillStyle = accentColor;
+      // Outfit Front Armor Decal / Zipper
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-18 * cosY, -25);
-      ctx.lineTo(0, -5);
-      ctx.lineTo(18 * cosY, -25);
-      ctx.lineTo(0, -40);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(0, -40);
+      ctx.lineTo(0, 35);
+      ctx.stroke();
 
-      // 3. Arms & Hands
+      // Arms (Posed based on poseId)
+      const isLevitating = customization.poseId === "pose_levitate";
+      const isVictory = customization.poseId === "pose_victory";
+
       ctx.fillStyle = outfitTopColor;
       // Left Arm
       ctx.save();
-      ctx.translate(-38, -35);
-      ctx.rotate(0.15 + sinY * 0.1);
-      ctx.fillRect(-12, 0, 16, 75);
-      // Hand
-      ctx.fillStyle = config.skinTone;
+      ctx.translate(-36, -35);
+      if (isVictory) ctx.rotate(-Math.PI * 0.75);
+      else if (isLevitating) ctx.rotate(-Math.PI * 0.25);
+      else ctx.rotate(0.1);
+      ctx.fillRect(-8, 0, 16, 75);
+      // Hand (Skin Tone)
+      ctx.fillStyle = customization.skinTone;
       ctx.beginPath();
-      ctx.arc(-4, 82, 9, 0, Math.PI * 2);
+      ctx.arc(0, 78, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       // Right Arm
       ctx.save();
-      ctx.translate(38, -35);
-      ctx.rotate(-0.15 - sinY * 0.1);
+      ctx.translate(36, -35);
+      if (isVictory) ctx.rotate(Math.PI * 0.75);
+      else if (isLevitating) ctx.rotate(Math.PI * 0.25);
+      else ctx.rotate(-0.1);
       ctx.fillStyle = outfitTopColor;
-      ctx.fillRect(-4, 0, 16, 75);
-      // Hand
-      ctx.fillStyle = config.skinTone;
+      ctx.fillRect(-8, 0, 16, 75);
+      // Hand (Skin Tone)
+      ctx.fillStyle = customization.skinTone;
       ctx.beginPath();
-      ctx.arc(4, 82, 9, 0, Math.PI * 2);
+      ctx.arc(0, 78, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // 4. Neck & Head
-      ctx.save();
-      ctx.translate(0, -45);
-      ctx.rotate(rotationX * 0.5);
-
       // Neck
-      ctx.fillStyle = config.skinTone;
-      ctx.fillRect(-10, -18, 20, 20);
+      ctx.fillStyle = customization.skinTone;
+      ctx.fillRect(-10, -60, 20, 20);
+
+      // Head & Face
+      ctx.save();
+      ctx.translate(0, -85);
 
       // Head Base
+      ctx.fillStyle = customization.skinTone;
       ctx.beginPath();
-      ctx.ellipse(0 * cosY, -52, 28, 34, 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, 25, 30, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Facial Features (Rendered when facing camera)
-      if (cosY > -0.2) {
-        // Eyes
-        ctx.fillStyle = config.eyeColor;
-        const eyeOffset = 11 * cosY;
+      // Eyes (Rotated by angle)
+      if (cosY > -0.3) {
+        ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(-eyeOffset, -54, 3.5, 0, Math.PI * 2);
-        ctx.arc(eyeOffset, -54, 3.5, 0, Math.PI * 2);
+        ctx.ellipse(-9 * cosY, -3, 5, 3.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(9 * cosY, -3, 5, 3.5, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Cyber Visor / Headwear
-        if (config.headwearId === "head_cyber_visor") {
-          ctx.fillStyle = "rgba(6, 182, 212, 0.9)";
-          ctx.strokeStyle = "#22d3ee";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          const visorW = Math.max(8, Math.abs(48 * cosY));
-          drawSafeRoundRect(ctx, -visorW / 2, -60, visorW, 14, 4);
-          ctx.fill();
-          ctx.stroke();
-        }
+        // Iris
+        ctx.fillStyle = customization.eyeColor;
+        ctx.beginPath();
+        ctx.arc(-9 * cosY, -3, 2.5, 0, Math.PI * 2);
+        ctx.arc(9 * cosY, -3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Crown / Helm Headwear
-      if (config.headwearId === "head_golden_crown") {
+      // Headwear (Visor, Crown, etc.)
+      if (customization.headwearId === "head_cyber_visor") {
+        ctx.fillStyle = "rgba(6, 182, 212, 0.85)";
+        ctx.beginPath();
+        ctx.roundRect(-22 * cosY, -8, 44 * Math.abs(cosY) + 5, 12, 3);
+        ctx.fill();
+      } else if (customization.headwearId === "head_gold_crown") {
         ctx.fillStyle = "#fbbf24";
         ctx.beginPath();
         ctx.moveTo(-22, -26);
@@ -340,12 +291,12 @@ export function ThreeAvatarCanvas({
       }
 
       // Hairstyle Meshes
-      ctx.fillStyle = config.hairColor;
-      if (config.hairStyleId === "hair_fade") {
+      ctx.fillStyle = customization.hairColor;
+      if (customization.hairStyleId === "hair_fade") {
         ctx.beginPath();
         ctx.arc(0, -14, 25, Math.PI, 0);
         ctx.fill();
-      } else if (config.hairStyleId === "hair_cyber_spikes") {
+      } else if (customization.hairStyleId === "hair_cyber_spikes") {
         ctx.beginPath();
         ctx.moveTo(-24, -20);
         ctx.lineTo(-15, -45);
@@ -356,11 +307,11 @@ export function ThreeAvatarCanvas({
         ctx.lineTo(24, -20);
         ctx.closePath();
         ctx.fill();
-      } else if (config.hairStyleId === "hair_afro_crown") {
+      } else if (customization.hairStyleId === "hair_afro_crown") {
         ctx.beginPath();
         ctx.arc(0, -22, 34, 0, Math.PI * 2);
         ctx.fill();
-      } else if (config.hairStyleId === "hair_locs") {
+      } else if (customization.hairStyleId === "hair_locs") {
         ctx.beginPath();
         ctx.arc(0, -28, 16, 0, Math.PI * 2);
         ctx.fill();
@@ -375,7 +326,7 @@ export function ThreeAvatarCanvas({
 
     render();
     return () => cancelAnimationFrame(animId);
-  }, [config.skinTone, config.hairColor, config.eyeColor, config.outfitId, config.shoesId, config.headwearId, config.backBlingId, config.vfxAuraId, config.hairStyleId, rotationY, rotationX, currentZoom, interactive, spinSpeed]);
+  }, [customization, rotationY, rotationX, currentZoom, interactive, spinSpeed]);
 
   return (
     <div
@@ -384,17 +335,17 @@ export function ThreeAvatarCanvas({
     >
       <canvas
         ref={canvasRef}
-        width={500}
-        height={500}
+        width={600}
+        height={600}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onWheel={handleWheel}
-        className="w-full h-full cursor-grab active:cursor-grabbing block object-contain"
+        className="w-full h-full cursor-grab active:cursor-grabbing block"
       />
 
-      {displayControls && (
-        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-purple-500/30 text-xs text-muted-foreground pointer-events-none whitespace-nowrap">
+      {interactive && (
+        <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/60 backdrop-blur-md px-3 py-1.5 rounded-full border border-purple-500/30 text-xs text-muted-foreground pointer-events-none">
           <span>Drag to rotate 360°</span>
           <span>•</span>
           <span>Scroll to zoom</span>

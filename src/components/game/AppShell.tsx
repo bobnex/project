@@ -6,8 +6,8 @@ import {
   Coins,
   HelpCircle,
   House,
-  Orbit,
   Settings,
+  Shield,
   ShieldCheck,
   ShoppingBag,
   Swords,
@@ -23,12 +23,14 @@ import { useApp } from "@/lib/app-context";
 import { settlePending } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 import { BrandMark, BrandName } from "./Brand";
+import { CosmeticAvatar } from "./CosmeticPreview";
 import { useCosmetics } from "@/lib/cosmetics-store";
+import { ClanWarInviteListener } from "./ClanWarInviteListener";
 
 export const NAV = [
   { to: "/home", label: "Home", icon: House },
   { to: "/battle", label: "Battle", icon: Swords },
-  { to: "/avatar-studio", label: "Entity", icon: Orbit },
+  { to: "/clans", label: "Clans", icon: Shield },
   { to: "/cbt", label: "CBT", icon: ClipboardList },
   { to: "/tournaments", label: "Cups", icon: Award },
   { to: "/rankings", label: "Rankings", icon: Trophy },
@@ -42,8 +44,7 @@ const TITLES: Record<string, string> = {
   "/home": "Home",
   "/battle": "Battle Arena",
   "/speed-demon": "Speed Demon",
-  "/clans": "Juvora Entity Studio",
-  "/avatar-studio": "Juvora Entity Studio",
+  "/clans": "Clans & War Arena",
   "/tournaments": "Tournaments",
   "/cbt": "CBT Practice",
   "/courses": "Course Directory",
@@ -54,7 +55,8 @@ const TITLES: Record<string, string> = {
   "/notifications": "Notifications",
   "/admin": "Admin Centre",
   "/help": "Help",
-  "/shop": "Entity & Coin Store",
+  "/shop": "Cosmetics Shop",
+  "/clan-war": "Clan War Waiting Room",
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -84,12 +86,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       ? "Tournament"
       : pathname.startsWith("/cbt")
         ? "CBT Exam"
-        : pathname.startsWith("/clans") || pathname.startsWith("/avatar-studio")
-          ? "Entity Studio"
+        : pathname.startsWith("/clan-war")
+          ? "Clan War Waiting Room"
           : "Battle");
 
   return (
     <div className="min-h-screen lg:flex">
+      <ClanWarInviteListener />
+
       {/* Desktop Sidebar */}
       <aside className="glass sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r p-4 lg:flex">
         <Link to="/home" className="mb-8 flex items-center gap-3 px-2">
@@ -104,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               to={item.to}
               label={item.label}
               icon={item.icon}
-              active={pathname.startsWith(item.to) || (item.to === "/avatar-studio" && pathname.startsWith("/clans"))}
+              active={pathname.startsWith(item.to)}
             />
           ))}
           <RailLink to="/settings" label="Settings" icon={Settings} active={pathname === "/settings"} />
@@ -115,9 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {profile && (
           <Link to="/profile" className="surface-card mt-auto flex items-center gap-3 p-3">
-            <div className="relative size-8 rounded-full border border-purple-500/40 bg-purple-950/60 grid place-items-center">
-              <Orbit className="size-4 text-purple-300 animate-spin-slow" />
-            </div>
+            <CosmeticAvatar name={profile.username} wallet={wallet} size={32} />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold">{profile.username}</div>
               <div className="text-muted-foreground text-xs">
@@ -196,7 +198,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <nav className="glass pb-safe fixed inset-x-0 bottom-0 z-40 border-t lg:hidden">
             <div className="mx-auto grid max-w-xl grid-cols-5 gap-y-1 px-1 pt-1.5">
               {NAV.slice(0, 10).map((item) => {
-                const active = pathname.startsWith(item.to) || (item.to === "/avatar-studio" && pathname.startsWith("/clans"));
+                const active = pathname.startsWith(item.to);
                 const Icon = item.icon;
 
                 return (
