@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { collection, onSnapshot, query, where, limit } from "firebase/firestore";
+import { collection, onSnapshot, query, where, limit, deleteDoc, doc, getDocs } from "firebase/firestore";
 import {
   Bell,
   Clock,
@@ -20,6 +20,7 @@ import {
   Shield,
   Sparkles,
   Swords,
+  Trash2,
   Trophy,
   Users,
   Zap,
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/_player/battle")({
 });
 
 export function Battle() {
-  const { fb, user, profile, settings } = useApp();
+  const { fb, user, profile, settings, isAdmin } = useApp();
   const navigate = useNavigate();
   const [courses, setCourses] = useState<string[]>([]);
   const subjects = useSubjects(fb?.db);
@@ -95,16 +96,25 @@ export function Battle() {
       const q = query(
         collection(fb.db, "matches"),
         where("status", "in", ["active", "countdown", "waiting"]),
-        limit(25)
+        limit(50)
       );
       const unsub = onSnapshot(
         q,
         (snap) => {
           const list: Match[] = [];
+          const now = Date.now();
+          const maxAge = 3 * 60 * 60 * 1000; // Filter out matches older than 3 hours
+
           snap.forEach((docSnap) => {
-            list.push({ id: docSnap.id, ...(docSnap.data() as Omit<Match, "id">) });
+            const data = docSnap.data() as Omit<Match, "id">;
+            const created = data.createdAt || 0;
+            // Only include recent active battles or non-expired waiting rooms
+            if (!created || now - created < maxAge) {
+              list.push({ id: docSnap.id, ...data });
+            }
           });
-          // Sort client side: active matches first, then countdown, then waiting
+
+          // Sort client side: active matches first, then countdown, then waiting (newest first)
           list.sort((a, b) => {
             const priority: Record<string, number> = { active: 3, countdown: 2, waiting: 1 };
             const pA = priority[a.status] || 0;
@@ -135,6 +145,61 @@ export function Battle() {
       await fn();
     } catch (e) {
       toast.error((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  // Admin delete single battle
+  async function handleDeleteBattle(matchId: string, e?: React.MouseEvent) {
+    if (e) e.stopPropagation();
+    if (!fb || !isAdmin) return;
+    if (!window.confirm("Delete this battle permanently? It will immediately disappear from the Spectate Arena.")) {
+      return;
+    }
+    try {
+      await deleteDoc(doc(fb.db, "matches", matchId));
+      toast.success("Battle deleted permanently");
+    } catch (err) {
+      toast.error("Failed to delete battle: " + (err as Error).message);
+    }
+  }
+
+  // Admin bulk cleanup of all stale/abandoned battles older than 1 hour
+  async function handleCleanStaleBattles() {
+    if (!fb || !isAdmin) return;
+    if (!window.confirm("Scan and permanently delete all stale/abandoned battles older than 1 hour?")) {
+      return;
+    }
+    setBusy("cleaning-stale");
+    try {
+      const q = query(
+        collection(fb.db, "matches"),
+        where("status", "in", ["active", "countdown", "waiting"]),
+        limit(100)
+      );
+      const snap = await getDocs(q);
+      const oneHourAgo = Date.now() - 60 * 60 * 1000;
+      let count = 0;
+      const deletePromises: Promise<void>[] = [];
+
+      snap.forEach((d) => {
+        const data = d.data();
+        const createdAt = data.createdAt || 0;
+        if (!createdAt || createdAt < oneHourAgo) {
+          count++;
+          deletePromises.push(deleteDoc(doc(fb.db, "matches", d.id)));
+        }
+      });
+
+      await Promise.all(deletePromises);
+      if (count > 0) {
+        toast.success(`Successfully cleaned and deleted ${count} stale battle(s)`);
+      } else {
+        toast.info("No stale battles found to clean");
+      }
+    } catch (err) {
+      toast.error("Error cleaning stale battles: " + (err as Error).message);
     } finally {
       setBusy(null);
     }
@@ -357,7 +422,7 @@ export function Battle() {
         {/* Tab 2: Live Spectate */}
         <TabsContent value="spectate" className="space-y-4 m-0">
           <div className="surface-card p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4 mb-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4 mb-4">
               <div>
                 <h3 className="text-lg font-black flex items-center gap-2">
                   <Radio className="size-5 text-warning animate-pulse" /> Live Arena Spectator
@@ -366,9 +431,24 @@ export function Battle() {
                   Watch live 1v1 duels, 2v2 Tag Team showdowns, and Rush 50 matches in real time.
                 </p>
               </div>
-              <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-emerald-400 animate-ping" />
-                {activeMatches.length} battles currently active
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-emerald-400 animate-ping" />
+                  {activeMatches.length} battles currently active
+                </div>
+
+                {isAdmin && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1.5 text-xs text-destructive border-destructive/40 hover:bg-destructive/10"
+                    disabled={busy === "cleaning-stale"}
+                    onClick={handleCleanStaleBattles}
+                  >
+                    {busy === "cleaning-stale" ? <Loader2 className="size-3.5 animate-spin" /> : <Trash2 className="size-3.5" />}
+                    Clean Stale Battles
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -443,14 +523,28 @@ export function Battle() {
                         </div>
                       </div>
 
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-full border-warning/50 text-warning hover:bg-warning/10 font-bold"
-                        onClick={() => go(m.id)}
-                      >
-                        <Radio className="size-3.5 mr-1.5 animate-pulse" /> Spectate Match
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="flex-1 border-warning/50 text-warning hover:bg-warning/10 font-bold"
+                          onClick={() => go(m.id)}
+                        >
+                          <Radio className="size-3.5 mr-1.5 animate-pulse" /> Spectate Match
+                        </Button>
+
+                        {isAdmin && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:bg-destructive/15 px-2.5 h-9"
+                            title="Admin: Delete this battle permanently"
+                            onClick={(e) => handleDeleteBattle(m.id, e)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
