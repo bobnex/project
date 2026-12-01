@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as Char91indexChar93RouteImport } from './routes/[index]'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PlayerRouteImport } from './routes/_player'
+import { Route as AvatarStudioRouteImport } from './routes/avatar-studio'
 import { Route as ClanRouteImport } from './routes/clan'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as LoginRouteImport } from './routes/login'
@@ -30,6 +31,7 @@ import { Route as PlayerProfileRouteImport } from './routes/_player.profile'
 import { Route as PlayerRankingsRouteImport } from './routes/_player.rankings'
 import { Route as PlayerSettingsRouteImport } from './routes/_player.settings'
 import { Route as PlayerShopRouteImport } from './routes/_player.shop'
+import { Route as PlayerSpeedDemonRouteImport } from './routes/_player.speed-demon'
 import { Route as PlayerCbtIndexRouteImport } from './routes/_player.cbt.index'
 import { Route as PlayerCbtCourseIdRouteImport } from './routes/_player.cbt.$courseId'
 import { Route as PlayerClanWarChallengeIdRouteImport } from './routes/_player.clan-war.$challengeId'
@@ -50,6 +52,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const PlayerRoute = PlayerRouteImport.update({
   id: '/_player',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AvatarStudioRoute = AvatarStudioRouteImport.update({
+  id: '/avatar-studio',
+  path: '/avatar-studio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClanRoute = ClanRouteImport.update({
@@ -142,6 +149,11 @@ const PlayerShopRoute = PlayerShopRouteImport.update({
   path: '/shop',
   getParentRoute: () => PlayerRoute,
 } as any)
+const PlayerSpeedDemonRoute = PlayerSpeedDemonRouteImport.update({
+  id: '/speed-demon',
+  path: '/speed-demon',
+  getParentRoute: () => PlayerRoute,
+} as any)
 const PlayerCbtIndexRoute = PlayerCbtIndexRouteImport.update({
   id: '/cbt/',
   path: '/cbt/',
@@ -182,6 +194,7 @@ const PlayerTournamentsTournamentIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/avatar-studio': typeof AvatarStudioRoute
   '/clan': typeof ClanRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/index': typeof Char91indexChar93Route
@@ -201,6 +214,7 @@ export interface FileRoutesByFullPath {
   '/rankings': typeof PlayerRankingsRoute
   '/settings': typeof PlayerSettingsRoute
   '/shop': typeof PlayerShopRoute
+  '/speed-demon': typeof PlayerSpeedDemonRoute
   '/cbt/$courseId': typeof PlayerCbtCourseIdRoute
   '/clan-war/$challengeId': typeof PlayerClanWarChallengeIdRoute
   '/match/$matchId': typeof PlayerMatchMatchIdRoute
@@ -211,6 +225,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/avatar-studio': typeof AvatarStudioRoute
   '/clan': typeof ClanRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/index': typeof Char91indexChar93Route
@@ -230,6 +245,7 @@ export interface FileRoutesByTo {
   '/rankings': typeof PlayerRankingsRoute
   '/settings': typeof PlayerSettingsRoute
   '/shop': typeof PlayerShopRoute
+  '/speed-demon': typeof PlayerSpeedDemonRoute
   '/cbt/$courseId': typeof PlayerCbtCourseIdRoute
   '/clan-war/$challengeId': typeof PlayerClanWarChallengeIdRoute
   '/match/$matchId': typeof PlayerMatchMatchIdRoute
@@ -242,6 +258,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_player': typeof PlayerRouteWithChildren
+  '/avatar-studio': typeof AvatarStudioRoute
   '/clan': typeof ClanRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/index': typeof Char91indexChar93Route
@@ -261,6 +278,7 @@ export interface FileRoutesById {
   '/_player/rankings': typeof PlayerRankingsRoute
   '/_player/settings': typeof PlayerSettingsRoute
   '/_player/shop': typeof PlayerShopRoute
+  '/_player/speed-demon': typeof PlayerSpeedDemonRoute
   '/_player/cbt/$courseId': typeof PlayerCbtCourseIdRoute
   '/_player/clan-war/$challengeId': typeof PlayerClanWarChallengeIdRoute
   '/_player/match/$matchId': typeof PlayerMatchMatchIdRoute
@@ -273,6 +291,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/avatar-studio'
     | '/clan'
     | '/forgot-password'
     | '/index'
@@ -292,6 +311,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/settings'
     | '/shop'
+    | '/speed-demon'
     | '/cbt/$courseId'
     | '/clan-war/$challengeId'
     | '/match/$matchId'
@@ -302,6 +322,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/avatar-studio'
     | '/clan'
     | '/forgot-password'
     | '/index'
@@ -321,6 +342,7 @@ export interface FileRouteTypes {
     | '/rankings'
     | '/settings'
     | '/shop'
+    | '/speed-demon'
     | '/cbt/$courseId'
     | '/clan-war/$challengeId'
     | '/match/$matchId'
@@ -332,6 +354,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_player'
+    | '/avatar-studio'
     | '/clan'
     | '/forgot-password'
     | '/index'
@@ -351,6 +374,7 @@ export interface FileRouteTypes {
     | '/_player/rankings'
     | '/_player/settings'
     | '/_player/shop'
+    | '/_player/speed-demon'
     | '/_player/cbt/$courseId'
     | '/_player/clan-war/$challengeId'
     | '/_player/match/$matchId'
@@ -363,6 +387,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PlayerRoute: typeof PlayerRouteWithChildren
+  AvatarStudioRoute: typeof AvatarStudioRoute
   ClanRoute: typeof ClanRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   Char91indexChar93Route: typeof Char91indexChar93Route
@@ -392,6 +417,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof PlayerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/avatar-studio': {
+      id: '/avatar-studio'
+      path: '/avatar-studio'
+      fullPath: '/avatar-studio'
+      preLoaderRoute: typeof AvatarStudioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/clan': {
@@ -520,6 +552,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayerShopRouteImport
       parentRoute: typeof PlayerRoute
     }
+    '/_player/speed-demon': {
+      id: '/_player/speed-demon'
+      path: '/speed-demon'
+      fullPath: '/speed-demon'
+      preLoaderRoute: typeof PlayerSpeedDemonRouteImport
+      parentRoute: typeof PlayerRoute
+    }
     '/_player/cbt/': {
       id: '/_player/cbt/'
       path: '/cbt'
@@ -586,6 +625,7 @@ interface PlayerRouteChildren {
   PlayerRankingsRoute: typeof PlayerRankingsRoute
   PlayerSettingsRoute: typeof PlayerSettingsRoute
   PlayerShopRoute: typeof PlayerShopRoute
+  PlayerSpeedDemonRoute: typeof PlayerSpeedDemonRoute
   PlayerCbtCourseIdRoute: typeof PlayerCbtCourseIdRoute
   PlayerClanWarChallengeIdRoute: typeof PlayerClanWarChallengeIdRoute
   PlayerMatchMatchIdRoute: typeof PlayerMatchMatchIdRoute
@@ -609,6 +649,7 @@ const PlayerRouteChildren: PlayerRouteChildren = {
   PlayerRankingsRoute: PlayerRankingsRoute,
   PlayerSettingsRoute: PlayerSettingsRoute,
   PlayerShopRoute: PlayerShopRoute,
+  PlayerSpeedDemonRoute: PlayerSpeedDemonRoute,
   PlayerCbtCourseIdRoute: PlayerCbtCourseIdRoute,
   PlayerClanWarChallengeIdRoute: PlayerClanWarChallengeIdRoute,
   PlayerMatchMatchIdRoute: PlayerMatchMatchIdRoute,
@@ -624,6 +665,7 @@ const PlayerRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PlayerRoute: PlayerRouteWithChildren,
+  AvatarStudioRoute: AvatarStudioRoute,
   ClanRoute: ClanRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   Char91indexChar93Route: Char91indexChar93Route,
