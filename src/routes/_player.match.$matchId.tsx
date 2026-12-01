@@ -1,21 +1,24 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { doc, onSnapshot, updateDoc } from "firebase/firestore";
 import {
   Check,
   Coins,
   Copy,
+  DoorOpen,
+  Eye,
   Flag,
   KeyRound,
-  Medal,
+  Radio,
   Share2,
+  Shield,
   Sparkles,
+  Swords,
   TrendingUp,
   Trophy,
+  Users,
   Volume2,
   VolumeX,
-  Shield,
-  Swords,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -26,7 +29,6 @@ import { VoiceChat } from "@/components/game/VoiceChat";
 import { DuoLobby, TEAM_META } from "@/components/game/DuoLobby";
 import { useApp } from "@/lib/app-context";
 import { settleClanWarMatch, type ClanWarSettleResult } from "@/lib/clan-war";
-import { applyFixtureResult, maybeAdvance } from "@/lib/tournament-engine";
 import { RankBadge } from "@/components/game/RankBadge";
 import { useRankedConfig } from "@/lib/ranked-store";
 import { rankFor } from "@/lib/ranked";
@@ -55,12 +57,6 @@ import {
   type Team,
 } from "@/lib/game-rules";
 import { play, setSfxGloballyEnabled } from "@/lib/sfx";
-import {
-  buildBattleCardData,
-  buildCardSummaryText,
-  getBattleCardFileName,
-  renderBattleCardPreview,
-} from "@/lib/battle-card";
 import { cn } from "@/lib/utils";
 import { usePlayerClan } from "@/lib/clans-store";
 
@@ -73,7 +69,7 @@ export const Route = createFileRoute("/_player/match/$matchId")({
         content: "Compete live in head-to-head quiz battles, Duo team clashes, and high-stakes Rush mode on Juvora.",
       },
       { property: "og:title", content: "Live Battle • Juvora" },
-      { property: "og:description", content: "Compete live in head-to-head quiz battles on Juvora." },
+      { property: "og:description", content: "Compete live or spectate active quiz battles on Juvora." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -117,37 +113,32 @@ function MatchScreen() {
       .catch(() => {});
   }, [fb, m?.questionIds, qs.length]);
 
+  const isSpectator = Boolean(user && m && !m.playerIds.includes(user.uid));
+
+  // Only active players (not spectators) run the state machine tick
   useEffect(() => {
-    if (!fb || !m || !user) return;
+    if (!fb || !m || !user || isSpectator) return;
     if (m.status !== "waiting" && m.status !== "completed") tick(fb.db, m.id, m);
-  }, [fb, m, now, user]);
+  }, [fb, m, now, user, isSpectator]);
 
   if (missing) {
     return (
-      <div className="p-10 text-center">
-        This battle doesn't exist.{" "}
-        <Link to="/battle" className="text-primary font-semibold">
+      <div className="surface-card mx-auto max-w-md p-10 text-center space-y-4">
+        <p className="text-lg font-bold">This battle doesn't exist.</p>
+        <Link to="/battle" className="text-primary font-semibold hover:underline">
           Back to arena
         </Link>
       </div>
     );
   }
+
   if (!m || !user || !fb) return <FullLoader label="Entering the arena" />;
+
   if (m.status === "cancelled") {
     return (
-      <div className="p-10 text-center">
-        This room was closed.{" "}
-        <Link to="/battle" className="text-primary font-semibold">
-          Back to arena
-        </Link>
-      </div>
-    );
-  }
-  if (!m.playerIds.includes(user.uid)) {
-    return (
-      <div className="p-10 text-center">
-        You're not part of this battle.{" "}
-        <Link to="/battle" className="text-primary font-semibold">
+      <div className="surface-card mx-auto max-w-md p-10 text-center space-y-4">
+        <p className="text-lg font-bold">This room was closed.</p>
+        <Link to="/battle" className="text-primary font-semibold hover:underline">
           Back to arena
         </Link>
       </div>
@@ -155,7 +146,9 @@ function MatchScreen() {
   }
 
   const onLeave = async () => {
-    await leaveLobby(fb.db, m.id, user.uid);
+    if (!isSpectator) {
+      await leaveLobby(fb.db, m.id, user.uid);
+    }
     navigate({ to: "/battle" });
   };
 
@@ -164,17 +157,18 @@ function MatchScreen() {
       m.mode === "duo" ? (
         <DuoLobby db={fb.db} m={m} uid={user.uid} onLeave={onLeave} />
       ) : (
-        <Lobby m={m} uid={user.uid} now={now} onLeave={onLeave} />
+        <Lobby m={m} uid={user.uid} now={now} onLeave={onLeave} isSpectator={isSpectator} />
       )
     ) : m.status === "countdown" ? (
-      <Countdown m={m} uid={user.uid} now={now} />
+      <Countdown m={m} uid={user.uid} now={now} isSpectator={isSpectator} />
     ) : m.status === "completed" ? (
-      <Results m={m} uid={user.uid} />
+      <Results m={m} uid={user.uid} isSpectator={isSpectator} />
     ) : (
-      <Live m={m} uid={user.uid} now={now} qs={qs} />
+      <Live m={m} uid={user.uid} now={now} qs={qs} isSpectator={isSpectator} />
     );
 
-  const voice = voiceAvailable(m.mode, m.status) && settings.voiceChatEnabled;
+  const voice = !isSpectator && voiceAvailable(m.mode, m.status) && settings.voiceChatEnabled;
+
   return (
     <>
       {screen}
@@ -189,11 +183,23 @@ function voiceAvailable(mode: Match["mode"], status: Match["status"]) {
 }
 
 /* ---------------- Lobby (1v1 & Rush 50) ---------------- */
-function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; onLeave: () => void }) {
+function Lobby({
+  m,
+  uid,
+  now,
+  onLeave,
+  isSpectator,
+}: {
+  m: Match;
+  uid: string;
+  now: number;
+  onLeave: () => void;
+  isSpectator: boolean;
+}) {
   const { fb } = useApp();
   const isHost = m.hostId === uid;
   const left = Math.max(0, Math.ceil((m.lobbyEndsAt - now) / 1000));
-  const canStart = isHost && m.playerIds.length >= 2;
+  const canStart = !isSpectator && isHost && m.playerIds.length >= 2;
 
   // Auto-generate room code if opened without one
   useEffect(() => {
@@ -204,7 +210,7 @@ function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; o
   }, [fb, isHost, m.code, m.status, m.id]);
 
   const start = () => {
-    if (fb) hostStart(fb.db, m.id, uid);
+    if (fb && !isSpectator) hostStart(fb.db, m.id, uid);
   };
 
   const copyCode = async () => {
@@ -225,22 +231,30 @@ function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; o
       try {
         await navigator.share({ title: "Juvora Battle Invite", text });
         return;
-      } catch {
-        // Fallback to copy if share was dismissed or unsupported
-      }
+      } catch {}
     }
     copyCode();
   };
 
   return (
     <div className="surface-card mx-auto max-w-lg space-y-6 p-6 text-center">
-      <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
-        <Sparkles className="size-3.5" /> {m.mode === "rush" ? "Rush 50 lobby" : "Battle lobby"}
-      </div>
-      <h1 className="text-2xl font-black sm:text-3xl">Waiting for challengers</h1>
+      {isSpectator ? (
+        <div className="inline-flex items-center gap-2 rounded-full border border-warning/40 bg-warning/10 px-3.5 py-1 text-xs font-bold text-warning animate-pulse">
+          <Radio className="size-3.5" /> SPECTATING LOBBY
+        </div>
+      ) : (
+        <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+          <Sparkles className="size-3.5" /> {m.mode === "rush" ? "Rush 50 lobby" : "Battle lobby"}
+        </div>
+      )}
+
+      <h1 className="text-2xl font-black sm:text-3xl">
+        {isSpectator ? "Match Preparing" : "Waiting for challengers"}
+      </h1>
+
       {m.mode === "rush" && (
         <p className="text-muted-foreground text-sm">
-          Match starts automatically in <span className="text-foreground font-bold">{left}s</span>, or when {m.maxPlayers} players join.
+          Match starts in <span className="text-foreground font-bold">{left}s</span>, or when {m.maxPlayers} players join.
         </p>
       )}
 
@@ -270,6 +284,7 @@ function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; o
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {m.playerIds.map((id) => {
           const p = m.players[id];
+          if (!p) return null;
           return (
             <div key={id} className="surface-card flex flex-col items-center gap-2 p-3">
               <PlayerAvatar name={p.name} size={48} />
@@ -281,6 +296,7 @@ function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; o
           );
         })}
       </div>
+
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
         {canStart && (
           <Button size="lg" className="w-full sm:w-auto" onClick={start}>
@@ -288,7 +304,7 @@ function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; o
           </Button>
         )}
         <Button variant="outline" size="lg" className="w-full sm:w-auto" onClick={onLeave}>
-          Leave lobby
+          {isSpectator ? "Leave Spectator Mode" : "Leave lobby"}
         </Button>
       </div>
     </div>
@@ -296,13 +312,28 @@ function Lobby({ m, uid, now, onLeave }: { m: Match; uid: string; now: number; o
 }
 
 /* ---------------- Countdown ---------------- */
-function Countdown({ m, now }: { m: Match; now: number; uid: string }) {
+function Countdown({
+  m,
+  now,
+  isSpectator,
+}: {
+  m: Match;
+  now: number;
+  uid: string;
+  isSpectator: boolean;
+}) {
   const left = Math.max(0, Math.ceil((m.countdownEndsAt - now) / 1000));
   useEffect(() => {
     play("tick");
   }, [left]);
+
   return (
     <div className="mx-auto flex max-w-sm flex-col items-center justify-center gap-4 py-20 text-center">
+      {isSpectator && (
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs font-bold text-warning animate-pulse">
+          <Eye className="size-3.5" /> SPECTATING MATCH
+        </span>
+      )}
       <span className="text-muted-foreground text-xs font-bold uppercase tracking-widest">Get ready</span>
       <div className="text-primary font-black tracking-tight" style={{ fontSize: "6rem", lineHeight: 1 }}>
         {left || "GO!"}
@@ -313,40 +344,50 @@ function Countdown({ m, now }: { m: Match; now: number; uid: string }) {
 }
 
 /* ---------------- Live Battle ---------------- */
-function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Question[] }) {
+function Live({
+  m,
+  uid,
+  now,
+  qs,
+  isSpectator,
+}: {
+  m: Match;
+  uid: string;
+  now: number;
+  qs: Question[];
+  isSpectator: boolean;
+}) {
   const { fb, settings, updateSettings } = useApp();
+  const navigate = useNavigate();
   const q = qs[m.currentIndex];
-  const p = m.players[uid];
+  const p = !isSpectator ? m.players[uid] : undefined;
   const myAnswer = p?.answers?.[String(m.currentIndex)];
   const ms = questionMs(m.mode, m.secondsPerQuestion);
   const remaining = m.phase === "question" ? Math.max(0, m.deadline - now) : Math.max(0, m.revealEndsAt - now);
   const progress = m.phase === "question" ? (remaining / ms) * 100 : 0;
   const isDuo = m.mode === "duo";
 
-  // Instant optimistic answer state
+  // Instant optimistic answer state (players only)
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
-  // Reset optimistic choice when moving to another question
   useEffect(() => {
     setSelectedIdx(null);
   }, [m.currentIndex]);
 
-  const hasChosen = selectedIdx !== null || Boolean(myAnswer);
+  const hasChosen = isSpectator || selectedIdx !== null || Boolean(myAnswer);
   const effectiveChoice = selectedIdx !== null ? selectedIdx : myAnswer?.choice;
 
   const onChoose = async (idx: number) => {
-    if (!fb || !q || m.phase !== "question" || hasChosen) return;
+    if (isSpectator || !fb || !q || m.phase !== "question" || hasChosen) return;
     try {
       play("click");
-      setSelectedIdx(idx); // Instant 0ms visual feedback
+      setSelectedIdx(idx);
       await submitAnswer(fb.db, m.id, uid, q, idx);
-    } catch {
-      /* deadline race */
-    }
+    } catch {}
   };
 
   const onForfeit = async () => {
-    if (!fb) return;
+    if (isSpectator || !fb) return;
     if (confirm("Forfeit this battle? You'll receive a loss.")) {
       await forfeit(fb.db, m.id, uid);
     }
@@ -360,6 +401,11 @@ function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Que
       {/* Header bar */}
       <div className="surface-card flex items-center justify-between p-3 px-4">
         <div className="flex items-center gap-2">
+          {isSpectator && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/50 bg-warning/15 px-2.5 py-0.5 text-[11px] font-black text-warning">
+              <Radio className="size-3 animate-pulse" /> SPECTATING
+            </span>
+          )}
           <span className="text-primary text-xs font-bold uppercase tracking-wider">
             Q{m.currentIndex + 1} of {m.questionIds.length}
           </span>
@@ -380,9 +426,21 @@ function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Que
           >
             {settings.sfxEnabled ? <Volume2 className="size-4" /> : <VolumeX className="text-muted-foreground size-4" />}
           </Button>
-          <Button variant="ghost" size="sm" className="text-destructive h-8 text-xs font-semibold" onClick={onForfeit}>
-            <Flag className="mr-1 size-3.5" /> Forfeit
-          </Button>
+
+          {isSpectator ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs font-semibold"
+              onClick={() => navigate({ to: "/battle" })}
+            >
+              <DoorOpen className="mr-1 size-3.5" /> Leave
+            </Button>
+          ) : (
+            <Button variant="ghost" size="sm" className="text-destructive h-8 text-xs font-semibold" onClick={onForfeit}>
+              <Flag className="mr-1 size-3.5" /> Forfeit
+            </Button>
+          )}
         </div>
       </div>
 
@@ -390,15 +448,14 @@ function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Que
       <Progress value={progress} className="h-1.5" />
 
       {/* Duo team header */}
-      {isDuo && <DuoTeamScoreboard m={m} uid={uid} />}
+      {isDuo && <DuoTeamScoreboard m={m} uid={uid} isSpectator={isSpectator} />}
 
       {/* Scoreboard strip */}
-      {!isDuo && <ScoreStrip m={m} uid={uid} />}
+      {!isDuo && <ScoreStrip m={m} uid={uid} isSpectator={isSpectator} />}
 
       {/* Question card */}
       <div className="surface-card space-y-5 p-5 sm:p-8">
         <div className="flex items-center justify-between gap-2">
-          {/* Subject & Topic Badges */}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="bg-primary/10 text-primary rounded-md px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider">
               {subjectName}
@@ -413,16 +470,17 @@ function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Que
             {Math.ceil(remaining / 1000)}s
           </span>
         </div>
+
         <h2 className="text-lg font-bold leading-snug sm:text-2xl">{q?.text ?? "Loading question…"}</h2>
 
         <div className="grid gap-2.5">
           {q?.options.map((opt, idx) => {
-            const isMine = effectiveChoice === idx;
+            const isMine = !isSpectator && effectiveChoice === idx;
             const isCorrect = m.phase === "reveal" && idx === q.correctIndex;
-            const isWrongMine = m.phase === "reveal" && isMine && !myAnswer?.correct;
+            const isWrongMine = !isSpectator && m.phase === "reveal" && isMine && !myAnswer?.correct;
 
-            let variant = "surface-card hover:border-primary/50";
-            if (isMine && m.phase === "question") {
+            let variant = "surface-card";
+            if (!isSpectator && isMine && m.phase === "question") {
               variant = "border-primary bg-primary/15 ring-2 ring-primary/40 font-semibold shadow-sm";
             }
             if (isCorrect) variant = "border-emerald-500 bg-emerald-500/15 text-emerald-400 font-semibold";
@@ -431,10 +489,13 @@ function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Que
             return (
               <button
                 key={idx}
-                disabled={m.phase !== "question" || hasChosen}
+                type="button"
+                disabled={isSpectator || m.phase !== "question" || hasChosen}
                 onClick={() => onChoose(idx)}
                 className={cn(
-                  "flex w-full items-center justify-between rounded-xl border p-4 text-left transition-all active:scale-[0.99] disabled:cursor-default",
+                  "flex w-full items-center justify-between rounded-xl border p-4 text-left transition-all",
+                  !isSpectator && !hasChosen && "hover:border-primary/50 active:scale-[0.99]",
+                  (isSpectator || hasChosen) && "cursor-default",
                   variant,
                 )}
               >
@@ -464,14 +525,16 @@ function Live({ m, uid, now, qs }: { m: Match; uid: string; now: number; qs: Que
   );
 }
 
-function ScoreStrip({ m, uid }: { m: Match; uid: string }) {
+function ScoreStrip({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: boolean }) {
   const isRush = m.mode === "rush";
   const ids = isRush ? alivePlayers(m) : m.playerIds;
+
   return (
     <div className="surface-card flex items-center justify-around gap-2 p-2">
       {ids.slice(0, 4).map((id) => {
         const p = m.players[id];
-        const me = id === uid;
+        if (!p) return null;
+        const me = !isSpectator && id === uid;
         return (
           <div key={id} className={cn("flex items-center gap-2 text-xs", me && "text-primary font-bold")}>
             <PlayerAvatar name={p.name} size={24} />
@@ -486,18 +549,20 @@ function ScoreStrip({ m, uid }: { m: Match; uid: string }) {
   );
 }
 
-function DuoTeamScoreboard({ m, uid }: { m: Match; uid: string }) {
-  const me = m.players[uid];
-  const myTeam = me?.team ?? "A";
+function DuoTeamScoreboard({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: boolean }) {
+  const me = !isSpectator ? m.players[uid] : undefined;
+  const myTeam = me?.team;
   const aScore = teamScore(m, "A");
   const bScore = teamScore(m, "B");
+
   return (
     <div className="grid grid-cols-2 gap-3">
       {(["A", "B"] as Team[]).map((t) => {
-        const isMine = t === myTeam;
+        const isMine = !isSpectator && t === myTeam;
         const meta = TEAM_META[t];
         const score = t === "A" ? aScore : bScore;
         const members = teamOf(m, t);
+
         return (
           <div
             key={t}
@@ -530,7 +595,7 @@ function DuoTeamScoreboard({ m, uid }: { m: Match; uid: string }) {
 }
 
 /* ---------------- Results Screen ---------------- */
-function Results({ m, uid }: { m: Match; uid: string }) {
+function Results({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: boolean }) {
   const { fb, user, profile, reloadProfile } = useApp();
   const rankedCfg = useRankedConfig(fb?.db);
   const { membership } = usePlayerClan();
@@ -540,7 +605,7 @@ function Results({ m, uid }: { m: Match; uid: string }) {
   const isClanWar = Boolean(m.clanWarId);
 
   useEffect(() => {
-    if (!fb || !user || applied.current) return;
+    if (isSpectator || !fb || !user || applied.current) return;
     applied.current = true;
     rememberPendingSettle(m.id);
 
@@ -560,10 +625,10 @@ function Results({ m, uid }: { m: Match; uid: string }) {
         reloadProfile();
       })
       .catch(() => {});
-  }, [fb, user, m, rankedCfg, isClanWar, reloadProfile]);
+  }, [fb, user, m, rankedCfg, isClanWar, reloadProfile, isSpectator]);
 
-  const p = m.players[uid];
-  const myResult = resultFor(m, uid);
+  const p = !isSpectator ? m.players[uid] : undefined;
+  const myResult = !isSpectator ? resultFor(m, uid) : null;
   const isChallengerClan = Boolean(
     clanWarResult &&
       (clanWarResult.challengerUids?.includes(uid) ||
@@ -573,7 +638,6 @@ function Results({ m, uid }: { m: Match; uid: string }) {
   const myCpGain = clanWarResult ? (isChallengerClan ? clanWarResult.challengerCpGain : clanWarResult.targetCpGain) : 0;
   const myClanXpGain = clanWarResult ? (isChallengerClan ? clanWarResult.challengerXpGain : clanWarResult.targetXpGain) : 0;
 
-  // Rank status & progression calculation
   const currentRp = reward?.ranked?.rpAfter ?? (profile?.rp || 0);
   const rankInfo = rankFor(currentRp, rankedCfg);
   const rankedOutcome = reward?.ranked;
@@ -582,21 +646,27 @@ function Results({ m, uid }: { m: Match; uid: string }) {
   const isShielded = rankedOutcome?.shielded;
   const rpDelta = rankedOutcome?.delta ?? reward?.delta ?? 0;
 
+  const winnerIds = standings(m);
+  const winnerName = m.players[winnerIds[0]]?.name ?? "Champion";
+
   return (
     <div className="surface-card mx-auto max-w-lg space-y-6 p-6 text-center">
       {/* Header & Result Banner */}
       <div className="flex flex-col items-center gap-2">
-        {isClanWar ? (
-          <div className="rounded-full bg-primary/10 p-3 text-primary">
-            <Swords className="size-10" />
-          </div>
-        ) : (
-          <div className="rounded-full bg-primary/10 p-3 text-primary">
-            <Trophy className="size-10" />
+        {isSpectator && (
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-3 py-1 text-xs font-bold text-warning">
+            <Radio className="size-3.5" /> SPECTATOR OVERVIEW
           </div>
         )}
+
+        <div className="rounded-full bg-primary/10 p-3 text-primary">
+          {isClanWar ? <Swords className="size-10" /> : <Trophy className="size-10" />}
+        </div>
+
         <h1 className="text-3xl font-black capitalize">
-          {isClanWar
+          {isSpectator
+            ? `${winnerName} Wins!`
+            : isClanWar
             ? myClanOutcome === "win"
               ? "Clan Victory!"
               : myClanOutcome === "draw"
@@ -604,8 +674,11 @@ function Results({ m, uid }: { m: Match; uid: string }) {
                 : "Clan Defeat"
             : `${myResult}!`}
         </h1>
+
         <p className="text-muted-foreground text-sm">
-          {isClanWar
+          {isSpectator
+            ? "The battle has ended. Here are the final scores and standings."
+            : isClanWar
             ? "Your clan duel is finished. Points and XP have been attributed."
             : m.mode === "rush"
               ? "Rush showdown concluded."
@@ -613,48 +686,48 @@ function Results({ m, uid }: { m: Match; uid: string }) {
         </p>
       </div>
 
-      {/* Rewards Strip */}
-      {isClanWar ? (
-        <div className="grid grid-cols-2 gap-3">
-          <div className="surface-card flex flex-col items-center gap-1 p-3">
-            <Shield className="size-5 text-primary" />
-            <span className="text-xs text-muted-foreground font-semibold">Clan CP</span>
-            <span className="text-lg font-black text-primary">+{myCpGain} CP</span>
-          </div>
-          <div className="surface-card flex flex-col items-center gap-1 p-3">
-            <Sparkles className="size-5 text-amber-500" />
-            <span className="text-xs text-muted-foreground font-semibold">Clan XP</span>
-            <span className="text-lg font-black text-amber-500">+{myClanXpGain} XP</span>
-          </div>
-        </div>
-      ) : (
-        reward && (
-          <div className="grid grid-cols-3 gap-3">
+      {/* Rewards Strip (Active Players Only) */}
+      {!isSpectator &&
+        (isClanWar ? (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="surface-card flex flex-col items-center gap-1 p-3">
+              <Shield className="size-5 text-primary" />
+              <span className="text-xs text-muted-foreground font-semibold">Clan CP</span>
+              <span className="text-lg font-black text-primary">+{myCpGain} CP</span>
+            </div>
             <div className="surface-card flex flex-col items-center gap-1 p-3">
               <Sparkles className="size-5 text-amber-500" />
-              <span className="text-xs text-muted-foreground font-semibold">XP</span>
-              <span className="text-lg font-black text-amber-500">+{reward.xpGained}</span>
-            </div>
-            <div className="surface-card flex flex-col items-center gap-1 p-3">
-              <Coins className="size-5 text-yellow-500" />
-              <span className="text-xs text-muted-foreground font-semibold">Coins</span>
-              <span className="text-lg font-black text-yellow-500">+{reward.coins}</span>
-            </div>
-            <div className="surface-card flex flex-col items-center gap-1 p-3">
-              <TrendingUp className="size-5 text-primary" />
-              <span className="text-xs text-muted-foreground font-semibold">RP Delta</span>
-              <span className={cn("text-lg font-black", rpDelta >= 0 ? "text-emerald-400" : "text-destructive")}>
-                {rpDelta >= 0 ? `+${rpDelta}` : rpDelta}
-              </span>
+              <span className="text-xs text-muted-foreground font-semibold">Clan XP</span>
+              <span className="text-lg font-black text-amber-500">+{myClanXpGain} XP</span>
             </div>
           </div>
-        )
-      )}
+        ) : (
+          reward && (
+            <div className="grid grid-cols-3 gap-3">
+              <div className="surface-card flex flex-col items-center gap-1 p-3">
+                <Sparkles className="size-5 text-amber-500" />
+                <span className="text-xs text-muted-foreground font-semibold">XP</span>
+                <span className="text-lg font-black text-amber-500">+{reward.xpGained}</span>
+              </div>
+              <div className="surface-card flex flex-col items-center gap-1 p-3">
+                <Coins className="size-5 text-yellow-500" />
+                <span className="text-xs text-muted-foreground font-semibold">Coins</span>
+                <span className="text-lg font-black text-yellow-500">+{reward.coins}</span>
+              </div>
+              <div className="surface-card flex flex-col items-center gap-1 p-3">
+                <TrendingUp className="size-5 text-primary" />
+                <span className="text-xs text-muted-foreground font-semibold">RP Delta</span>
+                <span className={cn("text-lg font-black", rpDelta >= 0 ? "text-emerald-400" : "text-destructive")}>
+                  {rpDelta >= 0 ? `+${rpDelta}` : rpDelta}
+                </span>
+              </div>
+            </div>
+          )
+        ))}
 
-      {/* Ranked Tier & Progression Showcase */}
-      {!isClanWar && (
+      {/* Ranked Tier Showcase (Active Players Only) */}
+      {!isSpectator && !isClanWar && (
         <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-b from-card to-background p-5 text-left shadow-md">
-          {/* Promotion Banner */}
           {isPromoted && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-amber-400">
               <Trophy className="size-5 shrink-0" />
@@ -665,7 +738,6 @@ function Results({ m, uid }: { m: Match; uid: string }) {
             </div>
           )}
 
-          {/* Demotion Shield Alert */}
           {isShielded && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 p-3 text-blue-400">
               <Shield className="size-5 shrink-0" />
@@ -676,7 +748,6 @@ function Results({ m, uid }: { m: Match; uid: string }) {
             </div>
           )}
 
-          {/* Demotion Notice */}
           {isDemoted && (
             <div className="mb-4 flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-destructive">
               <Shield className="size-5 shrink-0" />
@@ -687,7 +758,6 @@ function Results({ m, uid }: { m: Match; uid: string }) {
             </div>
           )}
 
-          {/* Current Rank Badge & RP Info */}
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div
@@ -721,7 +791,6 @@ function Results({ m, uid }: { m: Match; uid: string }) {
               </div>
             </div>
 
-            {/* Streak Bonus Pill */}
             {Boolean(rankedOutcome?.streakBonus) && (
               <div className="flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-400">
                 <Sparkles className="size-3.5" />
@@ -730,7 +799,6 @@ function Results({ m, uid }: { m: Match; uid: string }) {
             )}
           </div>
 
-          {/* Progress to Next Tier */}
           <div className="mt-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs">
               <span className="text-muted-foreground font-medium">Tier Progress</span>
@@ -755,7 +823,8 @@ function Results({ m, uid }: { m: Match; uid: string }) {
       <div className="surface-card divide-y text-left">
         {standings(m).map((id, rank) => {
           const pl = m.players[id];
-          const isMe = id === uid;
+          if (!pl) return null;
+          const isMe = !isSpectator && id === uid;
           const playerRp = isMe
             ? currentRp
             : (pl as any)?.rpAfter ?? (pl as any)?.rp ?? 0;
