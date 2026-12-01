@@ -1,10 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { collection, onSnapshot, query, where, limit } from "firebase/firestore";
 import {
   Bell,
   Clock,
   Copy,
   DoorOpen,
+  Eye,
   Ghost,
   HelpCircle,
   KeyRound,
@@ -12,11 +14,13 @@ import {
   Loader2,
   Lock,
   Plus,
+  Radio,
   Search,
   Settings2,
   Shield,
   Sparkles,
   Swords,
+  Trophy,
   Users,
   Zap,
 } from "lucide-react";
@@ -26,17 +30,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PlayerAvatar } from "@/components/game/Avatar";
 import { useApp } from "@/lib/app-context";
 import { createRoom, findClassicMatch, joinRoomByCode, joinRush } from "@/lib/engine";
 import { useSubjects } from "@/lib/subjects";
 import { pageMeta } from "@/lib/meta";
 import { ringEveryone } from "@/components/game/RingListener";
 import { play } from "@/lib/sfx";
-import type { Mode } from "@/lib/game-rules";
+import type { Mode, Match } from "@/lib/game-rules";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_player/battle")({
   head: () =>
-    pageMeta("Battle Arena", "Find a 1v1 opponent, team up for 2v2 Tag Team, or race the clock in Speed Demon."),
+    pageMeta("Battle Arena", "Find a 1v1 opponent, team up for 2v2 Tag Team, race the clock, or spectate live battles."),
   component: Battle,
 });
 
@@ -57,9 +64,15 @@ export function Battle() {
   const [roomCount, setRoomCount] = useState<number>(20);
   const [createdRoom, setCreatedRoom] = useState<{ id: string; code: string; mode: Mode } | null>(null);
 
+  // Spectatable active battles
+  const [activeMatches, setActiveMatches] = useState<Match[]>([]);
+  const [loadingMatches, setLoadingMatches] = useState(true);
+
   const [waited, setWaited] = useState(false);
   const [ghostReady, setGhostReady] = useState(false);
+
   useEffect(() => () => { cancelRef.current?.(); }, []);
+
   useEffect(() => {
     if (!searching) {
       setWaited(false);
@@ -74,6 +87,43 @@ export function Battle() {
       clearTimeout(g);
     };
   }, [searching, settings.ghostWaitSeconds]);
+
+  // Subscribe to active battles for live spectating
+  useEffect(() => {
+    if (!fb) return;
+    try {
+      const q = query(
+        collection(fb.db, "matches"),
+        where("status", "in", ["active", "countdown", "waiting"]),
+        limit(25)
+      );
+      const unsub = onSnapshot(
+        q,
+        (snap) => {
+          const list: Match[] = [];
+          snap.forEach((docSnap) => {
+            list.push({ id: docSnap.id, ...(docSnap.data() as Omit<Match, "id">) });
+          });
+          // Sort client side: active matches first, then countdown, then waiting
+          list.sort((a, b) => {
+            const priority: Record<string, number> = { active: 3, countdown: 2, waiting: 1 };
+            const pA = priority[a.status] || 0;
+            const pB = priority[b.status] || 0;
+            if (pA !== pB) return pB - pA;
+            return (b.createdAt || 0) - (a.createdAt || 0);
+          });
+          setActiveMatches(list);
+          setLoadingMatches(false);
+        },
+        () => {
+          setLoadingMatches(false);
+        }
+      );
+      return () => unsub();
+    } catch {
+      setLoadingMatches(false);
+    }
+  }, [fb]);
 
   if (!fb || !user || !profile) return null;
   const locked = profile.status !== "approved";
@@ -129,9 +179,7 @@ export function Battle() {
       try {
         await navigator.share({ title: "Private battle room invite", text });
         return;
-      } catch {
-        // Sharing can be dismissed by the player; keep the code visible in the dialog.
-      }
+      } catch {}
     }
     try {
       await navigator.clipboard.writeText(text);
@@ -177,118 +225,240 @@ export function Battle() {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="text-muted-foreground text-sm font-semibold">Courses</span>
-        <CourseMultiSelect value={courses} onChange={setCourses} subjects={subjects} />
-      </div>
+      {/* Tabs for Battles vs Live Spectator Hub */}
+      <Tabs defaultValue="play" className="space-y-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <TabsList className="grid w-full sm:w-auto grid-cols-2">
+            <TabsTrigger value="play" className="gap-2">
+              <Swords className="size-4" /> Battle Modes
+            </TabsTrigger>
+            <TabsTrigger value="spectate" className="gap-2">
+              <Radio className="size-4 text-warning animate-pulse" /> Spectate ({activeMatches.length})
+            </TabsTrigger>
+          </TabsList>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* Classic 1v1 */}
-        <div className="hero-card relative overflow-hidden p-5">
-          <Swords className="text-primary/10 absolute -top-4 -right-4 size-36" />
-          <div className="bg-primary/15 text-primary mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
-            <Swords className="size-3.5" /> CLASSIC 1V1
-          </div>
-          <h2 className="text-2xl font-extrabold">Head-to-head duel</h2>
-          <p className="text-muted-foreground mt-1 text-sm">20 questions · 15 seconds each · ranked</p>
-          <div className="mt-5 space-y-3">
-            <Button variant="hero" size="lg" className="w-full" disabled={locked || searching} onClick={startSearch}>
-              <Search /> Find opponent
-            </Button>
-            <Button variant="glass" size="lg" className="w-full" disabled={locked || !!busy} onClick={() => openRoomConfig("classic")}>
-              <Plus /> Create private room
-            </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-muted-foreground text-xs font-semibold">Filter Courses:</span>
+            <CourseMultiSelect value={courses} onChange={setCourses} subjects={subjects} />
           </div>
         </div>
 
-        {/* 50 Players Rush */}
-        <div className="hero-card relative overflow-hidden p-5">
-          <Zap className="text-accent/15 absolute -top-4 -right-4 size-36" />
-          <div className="bg-accent/15 text-accent mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
-            <Zap className="size-3.5" /> 50 PLAYERS RUSH
+        {/* Tab 1: Play Battles */}
+        <TabsContent value="play" className="space-y-6 m-0">
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Classic 1v1 */}
+            <div className="hero-card relative overflow-hidden p-5">
+              <Swords className="text-primary/10 absolute -top-4 -right-4 size-36" />
+              <div className="bg-primary/15 text-primary mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
+                <Swords className="size-3.5" /> CLASSIC 1V1
+              </div>
+              <h2 className="text-2xl font-extrabold">Head-to-head duel</h2>
+              <p className="text-muted-foreground mt-1 text-sm">20 questions · 15 seconds each · ranked</p>
+              <div className="mt-5 space-y-3">
+                <Button variant="hero" size="lg" className="w-full" disabled={locked || searching} onClick={startSearch}>
+                  <Search /> Find opponent
+                </Button>
+                <Button variant="glass" size="lg" className="w-full" disabled={locked || !!busy} onClick={() => openRoomConfig("classic")}>
+                  <Plus /> Create private room
+                </Button>
+              </div>
+            </div>
+
+            {/* 50 Players Rush */}
+            <div className="hero-card relative overflow-hidden p-5">
+              <Zap className="text-accent/15 absolute -top-4 -right-4 size-36" />
+              <div className="bg-accent/15 text-accent mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
+                <Zap className="size-3.5" /> 50 PLAYERS RUSH
+              </div>
+              <h2 className="text-2xl font-extrabold">Last one standing</h2>
+              <p className="text-muted-foreground mt-1 text-sm">Up to 50 players · 25 seconds each · 2 wrong answers and you're out</p>
+              <div className="mt-5 space-y-3">
+                <Button
+                  variant="hero"
+                  size="lg"
+                  className="w-full"
+                  disabled={locked || !!busy}
+                  onClick={() => run("rush", async () => go(await joinRush(fb.db, user.uid, profile.username)))}
+                >
+                  {busy === "rush" ? <Loader2 className="animate-spin" /> : <Users />} Join Rush lobby
+                </Button>
+                <Button variant="glass" size="lg" className="w-full" disabled={locked || !!busy} onClick={() => openRoomConfig("rush")}>
+                  <Plus /> Private Rush room
+                </Button>
+              </div>
+            </div>
           </div>
-          <h2 className="text-2xl font-extrabold">Last one standing</h2>
-          <p className="text-muted-foreground mt-1 text-sm">Up to 50 players · 25 seconds each · 2 wrong answers and you're out</p>
-          <div className="mt-5 space-y-3">
-            <Button
-              variant="hero"
-              size="lg"
-              className="w-full"
-              disabled={locked || !!busy}
-              onClick={() => run("rush", async () => go(await joinRush(fb.db, user.uid, profile.username)))}
+
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Speed Demon Mode */}
+            <div className="hero-card relative overflow-hidden p-5 border-destructive/30">
+              <Zap className="text-destructive/15 absolute -top-4 -right-4 size-36" />
+              <div className="bg-destructive/15 text-destructive mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
+                <Zap className="size-3.5" /> SPEED DEMON
+              </div>
+              <h2 className="text-2xl font-extrabold">Solo Blitz Against Clock</h2>
+              <p className="text-muted-foreground mt-1 text-sm">60 seconds · Answer as many as you can · Speed bonus points</p>
+              <div className="mt-5">
+                <Button
+                  variant="hero"
+                  size="lg"
+                  className="w-full"
+                  disabled={locked}
+                  onClick={() => navigate({ to: "/speed-demon" })}
+                >
+                  <Zap className="size-4" /> Enter Speed Demon
+                </Button>
+              </div>
+            </div>
+
+            {/* 2v2 Tag Team */}
+            <div className="hero-card relative overflow-hidden p-5">
+              <Shield className="text-primary/10 absolute -top-4 -right-4 size-36" />
+              <div className="bg-primary/15 text-primary mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
+                <Shield className="size-3.5" /> 2V2 TAG TEAM
+              </div>
+              <h2 className="text-2xl font-extrabold">Team up, sync up</h2>
+              <p className="text-muted-foreground mt-1 text-sm">Two teams of two · 20 questions · combined score wins</p>
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-warning">
+                <Sparkles className="size-3.5" /> Sync bonus when both teammates answer correctly
+              </p>
+              <div className="mt-5">
+                <Button variant="glass" size="lg" className="w-full" disabled={locked || !!busy} onClick={() => openRoomConfig("duo")}>
+                  <Plus /> Create 2v2 room
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Join code */}
+          <div className="surface-card p-5">
+            <h3 className="flex items-center gap-2 font-bold"><KeyRound className="text-primary size-4" /> Join or Spectate with a room code</h3>
+            <form
+              className="mt-3 flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run("code", async () => go(await joinRoomByCode(fb.db, user.uid, profile.username, code)));
+              }}
             >
-              {busy === "rush" ? <Loader2 className="animate-spin" /> : <Users />} Join Rush lobby
-            </Button>
-            <Button variant="glass" size="lg" className="w-full" disabled={locked || !!busy} onClick={() => openRoomConfig("rush")}>
-              <Plus /> Private Rush room
-            </Button>
+              <Input
+                value={code}
+                onChange={(e) => setCode(e.target.value.toUpperCase())}
+                placeholder="e.g. K7Q2XP"
+                maxLength={6}
+                className="tabular h-12 rounded-xl text-lg tracking-[0.3em] uppercase"
+              />
+              <Button type="submit" size="lg" disabled={locked || code.length < 6 || !!busy}>
+                {busy === "code" ? <Loader2 className="animate-spin" /> : <DoorOpen />} Enter Room
+              </Button>
+            </form>
           </div>
-        </div>
-      </div>
+        </TabsContent>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {/* Speed Demon Mode */}
-        <div className="hero-card relative overflow-hidden p-5 border-destructive/30">
-          <Zap className="text-destructive/15 absolute -top-4 -right-4 size-36" />
-          <div className="bg-destructive/15 text-destructive mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
-            <Zap className="size-3.5" /> SPEED DEMON
-          </div>
-          <h2 className="text-2xl font-extrabold">Solo Blitz Against Clock</h2>
-          <p className="text-muted-foreground mt-1 text-sm">60 seconds · Answer as many as you can · Speed bonus points</p>
-          <div className="mt-5">
-            <Button
-              variant="hero"
-              size="lg"
-              className="w-full"
-              disabled={locked}
-              onClick={() => navigate({ to: "/speed-demon" })}
-            >
-              <Zap className="size-4" /> Enter Speed Demon
-            </Button>
-          </div>
-        </div>
+        {/* Tab 2: Live Spectate */}
+        <TabsContent value="spectate" className="space-y-4 m-0">
+          <div className="surface-card p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-4 mb-4">
+              <div>
+                <h3 className="text-lg font-black flex items-center gap-2">
+                  <Radio className="size-5 text-warning animate-pulse" /> Live Arena Spectator
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Watch live 1v1 duels, 2v2 Tag Team showdowns, and Rush 50 matches in real time.
+                </p>
+              </div>
+              <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                <span className="size-2 rounded-full bg-emerald-400 animate-ping" />
+                {activeMatches.length} battles currently active
+              </div>
+            </div>
 
-        {/* 2v2 Tag Team */}
-        <div className="hero-card relative overflow-hidden p-5">
-          <Shield className="text-primary/10 absolute -top-4 -right-4 size-36" />
-          <div className="bg-primary/15 text-primary mb-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold">
-            <Shield className="size-3.5" /> 2V2 TAG TEAM
-          </div>
-          <h2 className="text-2xl font-extrabold">Team up, sync up</h2>
-          <p className="text-muted-foreground mt-1 text-sm">Two teams of two · 20 questions · combined score wins</p>
-          <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-warning">
-            <Sparkles className="size-3.5" /> Sync bonus when both teammates answer correctly
-          </p>
-          <div className="mt-5">
-            <Button variant="glass" size="lg" className="w-full" disabled={locked || !!busy} onClick={() => openRoomConfig("duo")}>
-              <Plus /> Create 2v2 room
-            </Button>
-          </div>
-        </div>
-      </div>
+            {loadingMatches ? (
+              <div className="flex flex-col items-center justify-center py-12 text-muted-foreground gap-3">
+                <Loader2 className="size-6 animate-spin text-primary" />
+                <span className="text-sm">Scanning live battles…</span>
+              </div>
+            ) : activeMatches.length === 0 ? (
+              <div className="text-center py-12 space-y-3">
+                <div className="mx-auto grid size-12 place-items-center rounded-2xl bg-muted/60">
+                  <Eye className="size-6 text-muted-foreground" />
+                </div>
+                <h4 className="font-bold text-base">No active battles to spectate right now</h4>
+                <p className="text-xs text-muted-foreground max-w-sm mx-auto">
+                  Start a match or create a private room to battle friends, and any active matches will appear here live!
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {activeMatches.map((m) => {
+                  const pIds = m.playerIds || [];
+                  const isLive = m.status === "active";
+                  const isCountdown = m.status === "countdown";
+                  const modeLabel = m.mode === "duo" ? "2v2 Tag Team" : m.mode === "rush" ? "Rush 50" : "1v1 Classic";
 
-      {/* Join code */}
-      <div className="surface-card p-5">
-        <h3 className="flex items-center gap-2 font-bold"><KeyRound className="text-primary size-4" /> Join with a room code</h3>
-        <form
-          className="mt-3 flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run("code", async () => go(await joinRoomByCode(fb.db, user.uid, profile.username, code)));
-          }}
-        >
-          <Input
-            value={code}
-            onChange={(e) => setCode(e.target.value.toUpperCase())}
-            placeholder="e.g. K7Q2XP"
-            maxLength={6}
-            className="tabular h-12 rounded-xl text-lg tracking-[0.3em] uppercase"
-          />
-          <Button type="submit" size="lg" disabled={locked || code.length < 6 || !!busy}>
-            {busy === "code" ? <Loader2 className="animate-spin" /> : <DoorOpen />} Join
-          </Button>
-        </form>
-      </div>
+                  return (
+                    <div
+                      key={m.id}
+                      className="surface-card rounded-2xl border p-4 flex flex-col justify-between gap-4 hover:border-primary/50 transition-colors"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="bg-primary/10 text-primary text-[11px] font-bold px-2 py-0.5 rounded-md uppercase tracking-wider">
+                            {modeLabel}
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full",
+                              isLive
+                                ? "bg-emerald-500/15 text-emerald-400"
+                                : isCountdown
+                                ? "bg-amber-500/15 text-amber-400"
+                                : "bg-primary/15 text-primary"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "size-1.5 rounded-full",
+                                isLive ? "bg-emerald-400 animate-pulse" : "bg-primary"
+                              )}
+                            />
+                            {isLive ? `Live · Q${(m.currentIndex ?? 0) + 1}/${m.questionIds?.length || 20}` : isCountdown ? "Starting…" : "In Lobby"}
+                          </span>
+                        </div>
+
+                        {/* Players preview */}
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {pIds.slice(0, 4).map((id) => (
+                              <div key={id} className="flex items-center gap-1 text-xs">
+                                <PlayerAvatar name={m.players[id]?.name || "Player"} size={22} />
+                                <span className="max-w-[70px] truncate font-medium">{m.players[id]?.name || "Player"}</span>
+                              </div>
+                            ))}
+                            {pIds.length > 4 && (
+                              <span className="text-[11px] text-muted-foreground font-semibold">
+                                +{pIds.length - 4} more
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full border-warning/50 text-warning hover:bg-warning/10 font-bold"
+                        onClick={() => go(m.id)}
+                      >
+                        <Radio className="size-3.5 mr-1.5 animate-pulse" /> Spectate Match
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Searching Matchmaking Dialog */}
       <Dialog open={searching} onOpenChange={(open) => !open && cancelSearch()}>
@@ -442,7 +612,7 @@ export function Battle() {
         </DialogContent>
       </Dialog>
 
-      {/* Show every newly-created private room's code before entering its waiting room. */}
+      {/* Show newly created room code dialog */}
       <Dialog open={!!createdRoom}>
         <DialogContent className="max-w-sm text-center" onEscapeKeyDown={(event) => event.preventDefault()} onPointerDownOutside={(event) => event.preventDefault()}>
           <DialogHeader>
