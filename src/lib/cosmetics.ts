@@ -69,28 +69,24 @@ export interface TopupRequest {
 
 export const EMPTY_WALLET: CosmeticWallet = { balance: 0, owned: [], equipped: {} };
 
-// Reduced to 2 items
+// Reduced to 1 item
 const FRAMES: Cosmetic[] = [
   { id: "frame-sovereign", name: "Sovereign Crest", slot: "frame", style: "gold", price: 500, active: true },
-  { id: "frame-cyber-hex", name: "Cyber Hex", slot: "frame", style: "neon", price: 400, active: true },
 ];
 
-// Reduced to 2 items
+// Reduced to 1 item
 const BADGES: Cosmetic[] = [
   { id: "badge-crown", name: "Monarch Crown", slot: "badge", style: "gold", price: 300, active: true, iconName: "Crown" },
-  { id: "badge-gem", name: "Royal Diamond", slot: "badge", style: "cyan", price: 400, active: true, iconName: "Gem" },
 ];
 
-// Reduced to 2 items
+// Reduced to 1 item
 const EFFECTS: Cosmetic[] = [
   { id: "effect-gold-halo", name: "Sovereign Halo", slot: "effect", style: "gold", price: 450, active: true },
-  { id: "effect-void-smoke", name: "Dark Singularity", slot: "effect", style: "obsidian", price: 550, active: true },
 ];
 
-// Reduced to 2 items
+// Reduced to 1 item
 const TITLES: Cosmetic[] = [
   { id: "title-sovereign", name: "The Sovereign", slot: "title", style: "gold", price: 350, active: true },
-  { id: "title-voidwalker", name: "Void Walker", slot: "title", style: "obsidian", price: 400, active: true },
 ];
 
 export const CARD_PRESET_TEMPLATES: Record<string, CardThemeDesign> = {
@@ -286,10 +282,9 @@ export const CARD_PRESET_TEMPLATES: Record<string, CardThemeDesign> = {
   },
 };
 
-// Reduced to 2 items
+// Reduced to 1 item
 const CARD_THEMES: Cosmetic[] = [
   { id: "card-gold", name: "Noir & Gold Luxe", slot: "card", style: "card-gold", price: 800, active: true, cardDesign: CARD_PRESET_TEMPLATES.gold },
-  { id: "card-cyber", name: "Cyberpunk Matrix", slot: "card", style: "card-cyber", price: 750, active: true, cardDesign: CARD_PRESET_TEMPLATES.cyber },
 ];
 
 export const DEFAULT_COSMETICS: Cosmetic[] = [...FRAMES, ...BADGES, ...EFFECTS, ...TITLES, ...CARD_THEMES];
