@@ -97,7 +97,7 @@ interface QuestionDoc {
   question: string;
   options: string[];
   answer: number;
-  explanation?: string;
+  explanation?: string | undefined;
   reported?: boolean;
 }
 
@@ -916,7 +916,7 @@ function PaymentsTab() {
     const unsubUsers = onSnapshot(
       query(collection(fb.db, "users"), where("paymentStatus", "==", "pending"), limit(50)),
       (s) => {
-        setPendingUsers(s.docs.map((d) => ({ id: d.id, ...(d.data() as UserRow) })));
+        setPendingUsers(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<UserRow, "id">) })));
       },
       () => {}
     );
@@ -925,7 +925,7 @@ function PaymentsTab() {
     const unsubCoins = onSnapshot(
       query(collection(fb.db, "coin_requests"), where("status", "==", "pending"), limit(50)),
       (s) => {
-        setCoinRequests(s.docs.map((d) => ({ id: d.id, ...(d.data() as CoinRequestDoc) })));
+        setCoinRequests(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<CoinRequestDoc, "id">) })));
         setLoading(false);
       },
       () => setLoading(false)
@@ -1388,7 +1388,7 @@ function ClansTab() {
                 <div className="flex flex-wrap gap-3 text-xs mt-1.5 text-muted-foreground">
                   <span className="font-semibold text-purple-400">⚡ {c.competitivePoints ?? 0} CP</span>
                   <span>XP: {c.xp ?? 0}</span>
-                  <span>Wars: {c.totalBattlesWon ?? 0}W / {c.totalBattlesLost ?? 0}L / {c.totalBattlesDrawn ?? 0}D</span>
+                  <span>Wars: {c.totalBattlesWon ?? 0}W / {c.totalBattlesLost ?? 0}L</span>
                   {c.motto && <span className="italic">"{c.motto}"</span>}
                 </div>
               </div>
@@ -1675,7 +1675,8 @@ function CbtCoursesTab() {
     if (!fb || !newCourseName.trim()) return;
     setCreating(true);
     try {
-      await addSubject(fb.db, newCourseName.trim(), { cbtEnabled: true, cbtDuration: 30, cbtQuestionCount: 40, cbtPassMark: 50 });
+      const added = await addSubject(fb.db, newCourseName.trim());
+      await updateSubject(fb.db, added.id, { cbtEnabled: true, cbtDuration: 30, cbtQuestionCount: 40, cbtPassMark: 50 });
       setNewCourseName("");
       reload();
       toast.success("Added new course for CBT");
@@ -1744,7 +1745,12 @@ function CbtSubjectEditor({ doc: d0, onSaved }: { doc: SubjectDoc; onSaved: (u: 
         cbtPassMark: Math.max(0, Math.min(100, d.passMark)),
         cbtEnabled: d.enabled,
       };
-      await updateSubject(fb.db, u);
+      await updateSubject(fb.db, d0.id, {
+        cbtDuration: u.cbtDuration,
+        cbtQuestionCount: u.cbtQuestionCount,
+        cbtPassMark: u.cbtPassMark,
+        cbtEnabled: u.cbtEnabled,
+      });
       toast.success(`Updated settings for ${d0.name}`);
       onSaved(u);
     } catch (e) {

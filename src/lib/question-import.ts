@@ -6,6 +6,7 @@ export type ImportedQuestion = {
   text: string;
   options: string[];
   correctIndex: number;
+  explanation?: string;
 };
 
 export const IMPORT_EXAMPLE = `[
@@ -42,7 +43,16 @@ export function parseQuestionImport(raw: string): { questions: ImportedQuestion[
     if (!text) return errors.push(`#${n}: missing question`);
     if (options.length < 2 || options.length > 6 || options.some((o) => !o)) return errors.push(`#${n}: needs 2–6 non-empty options`);
     if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) return errors.push(`#${n}: answer must match an option`);
-    questions.push({ subject, topic, text, options, correctIndex, difficulty: d === "easy" || d === "hard" ? d : "medium" });
+    const explanation = String(item?.explanation ?? "").trim();
+    questions.push({
+      subject,
+      topic,
+      text,
+      options,
+      correctIndex,
+      difficulty: d === "easy" || d === "hard" ? d : "medium",
+      ...(explanation ? { explanation } : {}),
+    });
   });
   return { questions, errors };
 }
