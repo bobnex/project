@@ -12,6 +12,7 @@ import { shuffleOptions, type Question } from "@/lib/engine";
 import { CBT_LEVELS, cbtSettings, formatClock, pickCbtPool, scoreCbt, testDuration, timeLeftMs, topicsOf, type CbtLevel, type CbtResult } from "@/lib/cbt-rules";
 import { pageMeta } from "@/lib/meta";
 import { cn } from "@/lib/utils";
+import { ScientificCalculator } from "@/components/game/ScientificCalculator";
 
 export const Route = createFileRoute("/_player/cbt/$courseId")({
   head: () => pageMeta("CBT Exam", "A timed solo computer-based test."),
@@ -144,7 +145,7 @@ function CbtExam() {
   if (!fb || !user || subjects.length === 0) return <FullLoader />;
   if (!course || !settings) return <Empty icon={X} title="Course not found" text="It may have been removed."><Button asChild variant="outline"><Link to="/cbt">Back to courses</Link></Button></Empty>;
 
-  // Intro
+  // Intro Screen
   if (!session)
     return (
       <div className="mx-auto max-w-lg space-y-4">
@@ -201,7 +202,7 @@ function CbtExam() {
 
   const total = session.questions.length;
 
-  // Result + review
+  // Result + review Screen
   if (result)
     return (
       <div className="mx-auto max-w-2xl space-y-4">
@@ -244,7 +245,7 @@ function CbtExam() {
       </div>
     );
 
-  // Exam
+  // Active Exam
   const i = session.current;
   const q = session.questions[i];
   const set = (patch: Partial<Session>) => setSession({ ...session, ...patch });
@@ -257,6 +258,9 @@ function CbtExam() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
+      {/* Draggable Scientific Calculator overlay (active during exam) */}
+      <ScientificCalculator />
+
       <div className="glass sticky top-0 z-20 flex items-center gap-3 rounded-xl border p-3">
         <div className="min-w-0 flex-1">
           <div className="truncate font-bold">{course.name}{session.topic ? ` · ${session.topic}` : ""}</div>
