@@ -16,7 +16,7 @@ import {
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
 
 import { useApp } from "@/lib/app-context";
@@ -65,6 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const inMatch = pathname.startsWith("/match") || /^\/cbt\/.+/.test(pathname);
   const [unread, setUnread] = useState(0);
+  const activeNavRef = useRef<HTMLAnchorElement | null>(null);
 
   useEffect(() => {
     if (!fb || !user) return;
@@ -79,6 +80,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (!fb || !user || inMatch) return;
     void settlePending(fb.db, user.uid);
   }, [fb, user, pathname, inMatch]);
+
+  // Smoothly center the active tab in the scroll view when navigating
+  useEffect(() => {
+    if (activeNavRef.current) {
+      activeNavRef.current.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+  }, [pathname]);
 
   const title =
     TITLES[pathname] ??
@@ -187,17 +199,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           key={pathname}
           className={cn(
             "animate-page mx-auto w-full max-w-5xl flex-1 px-4 py-5",
-            !inMatch && "pb-36 lg:pb-8",
+            !inMatch && "pb-20 lg:pb-8",
           )}
         >
           {children}
         </main>
 
-        {/* Mobile Bottom Navigation: Full 10 Tabs (2 rows of 5) */}
+        {/* Mobile Bottom Navigation: Single-tier Horizontally Scrollable Bar */}
         {!inMatch && (
-          <nav className="glass pb-safe fixed inset-x-0 bottom-0 z-40 border-t lg:hidden">
-            <div className="mx-auto grid max-w-xl grid-cols-5 gap-y-1 px-1 pt-1.5">
-              {NAV.slice(0, 10).map((item) => {
+          <nav
+            aria-label="Main Navigation"
+            className="glass pb-safe fixed inset-x-0 bottom-0 z-40 border-t backdrop-blur-md lg:hidden"
+          >
+            <div className="flex w-full items-center gap-1.5 overflow-x-auto px-2 py-1.5 scroll-smooth [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              {NAV.map((item) => {
                 const active = pathname.startsWith(item.to);
                 const Icon = item.icon;
 
@@ -205,22 +220,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <Link
                     key={item.to}
                     to={item.to}
-                    className="pressable flex flex-col items-center gap-0.5 py-1"
+                    ref={active ? activeNavRef : undefined}
+                    className="pressable flex shrink-0 flex-col items-center justify-center gap-0.5 px-3 py-1 text-center"
                   >
                     <span
                       className={cn(
-                        "grid h-7 w-10 place-items-center rounded-full transition-colors",
+                        "grid h-7 w-11 place-items-center rounded-full transition-all duration-200",
                         active
-                          ? "bg-primary text-primary-foreground shadow-glow"
-                          : "text-muted-foreground",
+                          ? "bg-primary text-primary-foreground shadow-glow scale-105"
+                          : "text-muted-foreground hover:text-foreground",
                       )}
                     >
                       <Icon className="size-4" />
                     </span>
                     <span
                       className={cn(
-                        "text-[10px] font-semibold",
-                        active ? "text-foreground" : "text-muted-foreground",
+                        "text-[10px] font-medium tracking-tight whitespace-nowrap transition-colors",
+                        active ? "font-bold text-foreground" : "text-muted-foreground",
                       )}
                     >
                       {item.label}
