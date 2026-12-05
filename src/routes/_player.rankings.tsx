@@ -8,6 +8,7 @@ import { isRankedPlaced, rankFor, seasonEnds, seasonId, weekKey, type RankedStat
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlayerAvatar } from "@/components/game/Avatar";
+import { PlayerEntity } from "@/components/game/EntityViewer";
 import { Empty } from "@/components/game/ui";
 import { useApp } from "@/lib/app-context";
 import { cn } from "@/lib/utils";
@@ -113,10 +114,7 @@ function Rankings() {
           <div className="border-t">
             <div className="grid grid-cols-3 divide-x">
               <div className="p-3 text-center">
-                <div className="tabular flex items-center justify-center gap-1.5 text-lg font-extrabold">
-                  <Trophy className="text-warning size-4" />
-                  {myPos >= 0 ? `#${myPos + 1}` : "—"}
-                </div>
+                <div className="tabular text-lg font-extrabold">{myPos >= 0 ? `#${myPos + 1}` : "—"}</div>
                 <div className="text-muted-foreground mt-0.5 text-[10px] font-semibold uppercase">On this board</div>
               </div>
               <div className="p-3 text-center">
@@ -155,7 +153,12 @@ function Rankings() {
             r ? (
               <div key={r.id} className="flex flex-col items-center gap-2 text-center">
                 {i === 1 && <Crown className="text-warning size-6" />}
-                <PlayerAvatar name={r.username} size={i === 1 ? 68 : 52} ring={i === 1} />
+                <div className="relative">
+                  <PlayerAvatar name={r.username} size={i === 1 ? 68 : 52} ring={i === 1} />
+                  <div className="absolute -bottom-1 -right-1 rounded-full bg-background/90 p-0.5 shadow-sm">
+                    <PlayerEntity uid={r.id} size="xs" />
+                  </div>
+                </div>
                 <div className="w-full truncate text-sm font-bold">{r.username}</div>
                 {(key === "rp" || key === "weeklyRp") && <RankBadge state={r} cfg={rankedCfg} className="justify-center text-xs" />}
                 <div className={cn("w-full rounded-t-2xl pt-2", i === 1 ? "bg-gradient-primary text-primary-foreground h-20" : "bg-muted h-14")}>
@@ -173,12 +176,19 @@ function Rankings() {
           {rows.slice(3).map((r, i) => (
             <div key={r.id} className={cn("flex items-center gap-3 p-3", r.id === user?.uid && "bg-primary/8")}>
               <span className="tabular text-muted-foreground w-6 text-center text-sm font-bold">{i + 4}</span>
-              <PlayerAvatar name={r.username} size={34} />
+              <div className="relative flex items-center">
+                <PlayerAvatar name={r.username} size={34} />
+                <div className="absolute -bottom-1 -right-1 rounded-full bg-background/95 p-0.5 shadow-sm">
+                  <PlayerEntity uid={r.id} size="xs" />
+                </div>
+              </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-semibold">{r.username}</div>
                 {key === "rp" || key === "weeklyRp" ? <RankBadge state={r} cfg={rankedCfg} showProgress className="text-xs" /> : <div className="text-muted-foreground text-xs">Level {r.level}</div>}
               </div>
-              <span className="tabular font-bold">{r[key] ?? 0}</span>
+              <div className="tabular text-right text-sm font-extrabold">
+                {r[key] ?? 0} <span className="text-muted-foreground text-xs font-normal">{unit}</span>
+              </div>
             </div>
           ))}
         </div>
