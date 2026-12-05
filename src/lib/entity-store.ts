@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { doc, getDoc, setDoc, onSnapshot, type Firestore } from "firebase/firestore";
-import { useApp } from "./app-context";
+import { useApp, type Profile } from "./app-context";
 import {
   DEFAULT_USER_ENTITY_PROFILE,
   ENTITY_DEFINITIONS,
@@ -9,15 +9,88 @@ import {
   type UserEntityProfile,
 } from "./entity";
 
-export async function fetchEntityProfile(db: Firestore, uid: string): Promise<UserEntityProfile> {
+export function checkEntityUnlockedByMissions(
+  entityId: EntityId,
+  playerProfile?: Partial<Profile> | null
+): boolean {
+  if (entityId === "nova") return true;
+  if (!playerProfile) return false;
+
+  const battles = playerProfile.battles ?? 0;
+  const wins = playerProfile.wins ?? 0;
+  const streak = Math.max(playerProfile.streak ?? 0, playerProfile.bestStreak ?? 0);
+  const level = playerProfile.level ?? 1;
+  const cbtCompleted = playerProfile.cbtCompleted ?? 0;
+  const cbtBestScore = playerProfile.cbtBestScore ?? 0;
+  const activityStreak = Math.max(playerProfile.activityStreak ?? 0, playerProfile.loginStreak ?? 0);
+  const tournamentsWon = playerProfile.tournamentsWon ?? 0;
+  const subjectWins = playerProfile.subjectWins ?? {};
+  const maxSubjectWins = Object.values(subjectWins).reduce((max, w) => Math.max(max, w), 0);
+
+  switch (entityId) {
+    case "onyx":
+      return streak >= 5 || wins >= 10;
+    case "flux":
+      return level >= 10 || battles >= 25;
+    case "aether":
+      return wins >= 50 || tournamentsWon >= 1;
+    case "verdant":
+      return maxSubjectWins >= 10 || cbtCompleted >= 10;
+    case "inferno":
+      return streak >= 10 || wins >= 30;
+    case "titan":
+      return activityStreak >= 7 || battles >= 50;
+    case "frost":
+      return cbtBestScore >= 100 || (playerProfile.academicWins ?? 0) >= 15;
+    case "void":
+      return battles >= 100 || tournamentsWon >= 1;
+    default:
+      return false;
+  }
+}
+
+export function computeOwnedEntities(
+  persistedOwned: EntityId[] = ["nova"],
+  playerProfile?: Partial<Profile> | null
+): EntityId[] {
+  const set = new Set<EntityId>(persistedOwned.length ? persistedOwned : ["nova"]);
+  set.add("nova");
+
+  const allIds: EntityId[] = [
+    "nova",
+    "onyx",
+    "flux",
+    "aether",
+    "verdant",
+    "inferno",
+    "titan",
+    "frost",
+    "void",
+  ];
+
+  for (const id of allIds) {
+    if (checkEntityUnlockedByMissions(id, playerProfile)) {
+      set.add(id);
+    }
+  }
+
+  return Array.from(set);
+}
+
+export async function fetchEntityProfile(
+  db: Firestore,
+  uid: string,
+  playerProfile?: Partial<Profile> | null
+): Promise<UserEntityProfile> {
   try {
     const snap = await getDoc(doc(db, "entity_profiles", uid));
     if (snap.exists()) {
       const data = snap.data() as Partial<UserEntityProfile>;
+      const mergedOwned = computeOwnedEntities(data.ownedEntityIds || ["nova"], playerProfile);
       return {
         ...DEFAULT_USER_ENTITY_PROFILE,
         ...data,
-        ownedEntityIds: Array.from(new Set([...(data.ownedEntityIds || ["nova"]), "nova"])),
+        ownedEntityIds: mergedOwned,
         customizations: {
           ...DEFAULT_USER_ENTITY_PROFILE.customizations,
           ...(data.customizations || {}),
@@ -27,7 +100,10 @@ export async function fetchEntityProfile(db: Firestore, uid: string): Promise<Us
   } catch (err) {
     console.warn("Failed to load entity profile, using fallback defaults:", err);
   }
-  return DEFAULT_USER_ENTITY_PROFILE;
+  return {
+    ...DEFAULT_USER_ENTITY_PROFILE,
+    ownedEntityIds: computeOwnedEntities(["nova"], playerProfile),
+  };
 }
 
 export async function saveEntityProfile(
@@ -43,7 +119,7 @@ export async function saveEntityProfile(
 }
 
 export function useEntity() {
-  const { fb, user } = useApp();
+  const { fb, user, profile: playerProfile } = useApp();
   const [profile, setProfile] = useState<UserEntityProfile>(DEFAULT_USER_ENTITY_PROFILE);
   const [loading, setLoading] = useState<boolean>(true);
 
@@ -59,19 +135,23 @@ export function useEntity() {
       (snap) => {
         if (snap.exists()) {
           const remote = snap.data() as Partial<UserEntityProfile>;
+          const calculatedOwned = computeOwnedEntities(remote.ownedEntityIds || ["nova"], playerProfile);
           setProfile({
             ...DEFAULT_USER_ENTITY_PROFILE,
             ...remote,
-            ownedEntityIds: Array.from(new Set([...(remote.ownedEntityIds || ["nova"]), "nova"])),
+            ownedEntityIds: calculatedOwned,
             customizations: {
               ...DEFAULT_USER_ENTITY_PROFILE.customizations,
               ...(remote.customizations || {}),
             },
           });
         } else {
-          // Initialize new user with default profile
-          void setDoc(ref, DEFAULT_USER_ENTITY_PROFILE, { merge: true });
-          setProfile(DEFAULT_USER_ENTITY_PROFILE);
+          const initial = {
+            ...DEFAULT_USER_ENTITY_PROFILE,
+            ownedEntityIds: computeOwnedEntities(["nova"], playerProfile),
+          };
+          void setDoc(ref, initial, { merge: true });
+          setProfile(initial);
         }
         setLoading(false);
       },
@@ -82,11 +162,11 @@ export function useEntity() {
     );
 
     return () => unsub();
-  }, [fb, user]);
+  }, [fb, user, playerProfile]);
 
   const equipEntity = async (entityId: EntityId) => {
     if (!profile.ownedEntityIds.includes(entityId)) {
-      throw new Error("You do not own this entity yet.");
+      throw new Error("You do not own this entity yet. Complete its mission to unlock it.");
     }
     const next: UserEntityProfile = {
       ...profile,
