@@ -1,35 +1,21 @@
-import { Link, useLocation } from "@tanstack/react-router";
 import {
-  Award,
-  Bell,
-  ClipboardList,
-  Coins,
-  HelpCircle,
   House,
-  Settings,
-  Shield,
-  ShieldCheck,
-  ShoppingBag,
   Swords,
+  Shield,
+  ClipboardList,
+  Award,
   Trophy,
-  UserRound,
   Users,
+  UserRound,
+  ShoppingBag,
+  HelpCircle,
+  Orbit,
 } from "lucide-react";
-import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
-import { collection, onSnapshot, query, where } from "firebase/firestore";
-
-import { useApp } from "@/lib/app-context";
-import { settlePending } from "@/lib/engine";
-import { cn } from "@/lib/utils";
-import { BrandMark, BrandName } from "./Brand";
-import { CosmeticAvatar } from "./CosmeticPreview";
-import { useCosmetics } from "@/lib/cosmetics-store";
-import { ClanWarInviteListener } from "./ClanWarInviteListener";
 
 export const NAV = [
   { to: "/home", label: "Home", icon: House },
   { to: "/battle", label: "Battle", icon: Swords },
+  { to: "/entity", label: "Entity", icon: Orbit },
   { to: "/clans", label: "Clans", icon: Shield },
   { to: "/cbt", label: "CBT", icon: ClipboardList },
   { to: "/tournaments", label: "Cups", icon: Award },
@@ -40,9 +26,11 @@ export const NAV = [
   { to: "/help", label: "Help", icon: HelpCircle },
 ] as const;
 
+
 const TITLES: Record<string, string> = {
   "/home": "Home",
   "/battle": "Battle Arena",
+  "/entity" : "Entity Studio",
   "/speed-demon": "Speed Demon",
   "/clans": "Clans & War Arena",
   "/tournaments": "Tournaments",
