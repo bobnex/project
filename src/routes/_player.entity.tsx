@@ -24,8 +24,7 @@ import {
   Compass,
   Zap,
   Info,
-  ChevronRight,
-  FlameKindling,
+  Award,
 } from "lucide-react";
 
 export const Route = createFileRoute("/_player/entity")({
@@ -48,6 +47,18 @@ export const Route = createFileRoute("/_player/entity")({
   }),
 });
 
+const ALL_ENTITY_IDS: EntityId[] = [
+  "nova",
+  "onyx",
+  "flux",
+  "aether",
+  "verdant",
+  "inferno",
+  "titan",
+  "frost",
+  "void",
+];
+
 const CATEGORY_ICONS: Record<CustomizationCategory, typeof Gem> = {
   core: Gem,
   skins: Palette,
@@ -64,7 +75,6 @@ function EntityStudioPage() {
   const [selectedCategory, setSelectedCategory] = useState<CustomizationCategory>("core");
   const [applying, setApplying] = useState(false);
 
-  // Fallback to active entity on first load
   const currentEntityId = selectedEntityId || profile.activeEntityId;
   const currentDef = ENTITY_DEFINITIONS[currentEntityId] || ENTITY_DEFINITIONS.nova;
   const currentEquipped = profile.customizations[currentEntityId] || profile.customizations.nova;
@@ -72,7 +82,6 @@ function EntityStudioPage() {
   const isActiveEntity = profile.activeEntityId === currentEntityId;
   const rarityTheme = ENTITY_RARITY_THEMES[currentDef.rarity];
 
-  // Filter items available for this category and entity
   const categoryItems = ENTITY_CATALOG.filter(
     (item) =>
       item.category === selectedCategory &&
@@ -140,13 +149,13 @@ function EntityStudioPage() {
             <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-semibold uppercase tracking-wider bg-purple-950/80 border border-purple-500/40 text-purple-400">
               Identity Matrix
             </span>
-            <span className="text-xs text-zinc-400 font-mono">v1.0 Collection</span>
+            <span className="text-xs text-zinc-400 font-mono">9 Entity Collection</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2">
             JUVORA <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-indigo-400">ENTITY</span>
           </h1>
           <p className="text-sm text-zinc-400 max-w-xl">
-            Your non-human digital entity. Distinct geometry, reactive energy fields, and competitive collection cosmetics.
+            Your non-human digital entity. Unlock collectible entities through combat missions and academic achievements.
           </p>
         </div>
 
@@ -164,13 +173,9 @@ function EntityStudioPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* ======================================================== */}
-        {/* LEFT COLUMN: Entity Stage & Visualizer                    */}
-        {/* ======================================================== */}
+        {/* LEFT COLUMN: Entity Stage & Visualizer */}
         <div className="lg:col-span-5 flex flex-col gap-6">
-          {/* Main Stage Card */}
           <div className="relative rounded-2xl bg-gradient-to-b from-zinc-900/90 to-zinc-950 border border-zinc-800 p-6 flex flex-col items-center justify-center overflow-hidden shadow-2xl min-h-[420px]">
-            {/* Ambient Background Grid */}
             <div
               className="absolute inset-0 opacity-15 pointer-events-none"
               style={{
@@ -229,10 +234,21 @@ function EntityStudioPage() {
                 </button>
               )}
 
-              {!isEntityOwned && (
-                <div className="flex items-center justify-center gap-2 text-xs text-zinc-400 font-mono bg-zinc-900/80 border border-zinc-800 rounded-lg py-2 px-3">
-                  <Lock className="w-3.5 h-3.5 text-amber-400" />
-                  Unlocked through Juvora Competitive Seasons & Cups
+              {/* Unlock Requirement Card */}
+              {!isEntityOwned && currentDef.unlockRequirement && (
+                <div className="text-left bg-zinc-900/90 border border-zinc-800 rounded-xl p-3.5 max-w-sm mx-auto shadow-inner">
+                  <div className="flex items-center gap-2 mb-1">
+                    <Award className="w-4 h-4 text-amber-400" />
+                    <span className="text-xs font-semibold text-white uppercase tracking-wider">
+                      {currentDef.unlockRequirement.badge}
+                    </span>
+                    <span className="ml-auto text-[10px] font-mono text-zinc-400 uppercase">
+                      Mission
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-300">
+                    {currentDef.unlockRequirement.description}
+                  </p>
                 </div>
               )}
             </div>
@@ -250,21 +266,21 @@ function EntityStudioPage() {
           </div>
         </div>
 
-        {/* ======================================================== */}
-        {/* RIGHT COLUMN: 4-Entity Selector & Customisation Studio   */}
-        {/* ======================================================== */}
+        {/* RIGHT COLUMN: 9-Entity Selector & Customisation Studio */}
         <div className="lg:col-span-7 flex flex-col gap-6">
-          {/* Section 1: Entity Selector Carousel (Nova, Onyx, Flux, Aether) */}
+          {/* Section 1: 9-Entity Collection Grid */}
           <div className="rounded-2xl bg-zinc-900/80 border border-zinc-800 p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-mono uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                <Orbit className="w-4 h-4 text-purple-400" /> The Four Primordial Entities
+                <Orbit className="w-4 h-4 text-purple-400" /> Collectible Entity Registry
               </h3>
-              <span className="text-[11px] text-zinc-400 font-mono">1 Default Free • 3 Locked</span>
+              <span className="text-[11px] text-zinc-400 font-mono">
+                {profile.ownedEntityIds.length} / {ALL_ENTITY_IDS.length} Unlocked
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {(["nova", "onyx", "flux", "aether"] as EntityId[]).map((eId) => {
+            <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
+              {ALL_ENTITY_IDS.map((eId) => {
                 const itemDef = ENTITY_DEFINITIONS[eId];
                 const owned = profile.ownedEntityIds.includes(eId);
                 const active = profile.activeEntityId === eId;
@@ -274,21 +290,24 @@ function EntityStudioPage() {
                   <button
                     key={eId}
                     onClick={() => setSelectedEntityId(eId)}
-                    className={`relative rounded-xl p-3 flex flex-col items-center text-center transition-all ${
+                    className={`relative rounded-xl p-2.5 flex flex-col items-center text-center transition-all ${
                       isSelected
                         ? "bg-purple-950/50 border-2 border-purple-500 shadow-lg shadow-purple-500/20"
                         : "bg-zinc-950/60 border border-zinc-800 hover:border-zinc-700"
                     }`}
                   >
-                    <EntityViewer entityId={eId} size="sm" showAura={false} className="mb-2" />
-                    <span className="text-xs font-bold text-white uppercase">{itemDef.name}</span>
-                    <span className="text-[10px] text-zinc-400 uppercase font-mono">{itemDef.rarity}</span>
+                    <EntityViewer entityId={eId} size="sm" showAura={false} className="mb-1" />
+                    <span className="text-xs font-bold text-white uppercase truncate w-full">
+                      {itemDef.name}
+                    </span>
+                    <span className="text-[9px] text-zinc-400 uppercase font-mono">
+                      {itemDef.rarity}
+                    </span>
 
-                    {/* Status Badge */}
-                    <div className="mt-2">
+                    <div className="mt-1.5">
                       {active ? (
                         <span className="text-[10px] font-bold text-emerald-400 flex items-center gap-0.5">
-                          <Check className="w-3 h-3" /> Active
+                          <Check className="w-2.5 h-2.5" /> Active
                         </span>
                       ) : owned ? (
                         <span className="text-[10px] text-zinc-400">Owned</span>
