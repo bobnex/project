@@ -28,11 +28,24 @@ import { CosmeticAvatar } from "./CosmeticPreview";
 import { useCosmetics } from "@/lib/cosmetics-store";
 import { ClanWarInviteListener } from "./ClanWarInviteListener";
 
+export const NAV = [
+  { to: "/home", label: "Home", icon: House },
+  { to: "/battle", label: "Battle", icon: Swords },
+  { to: "/entity", label: "Entity", icon: Orbit },
+  { to: "/clans", label: "Clans", icon: Shield },
+  { to: "/cbt", label: "CBT", icon: ClipboardList },
+  { to: "/tournaments", label: "Cups", icon: Award },
+  { to: "/rankings", label: "Rankings", icon: Trophy },
+  { to: "/friends", label: "Friends", icon: Users },
+  { to: "/profile", label: "Profile", icon: UserRound },
+  { to: "/shop", label: "Shop", icon: ShoppingBag },
+  { to: "/help", label: "Help", icon: HelpCircle },
+] as const;
 
 const TITLES: Record<string, string> = {
   "/home": "Home",
   "/battle": "Battle Arena",
-  "/entity" : "Entity Studio",
+  "/entity": "Entity Studio",
   "/speed-demon": "Speed Demon",
   "/clans": "Clans & War Arena",
   "/tournaments": "Tournaments",
