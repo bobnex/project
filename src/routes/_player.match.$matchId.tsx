@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { PlayerAvatar } from "@/components/game/Avatar";
+import { PlayerEntity } from "@/components/game/EntityViewer";
 import { FullLoader } from "@/components/game/ui";
 import { VoiceChat } from "@/components/game/VoiceChat";
 import { DuoLobby, TEAM_META } from "@/components/game/DuoLobby";
@@ -281,14 +282,32 @@ function Lobby({
         </div>
       )}
 
+      {/* Opponents' Entities Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {m.playerIds.map((id) => {
           const p = m.players[id];
           if (!p) return null;
+          const isMe = !isSpectator && id === uid;
           return (
-            <div key={id} className="surface-card flex flex-col items-center gap-2 p-3">
-              <PlayerAvatar name={p.name} size={48} />
-              <span className="w-full truncate text-xs font-semibold">{p.name}</span>
+            <div
+              key={id}
+              className={cn(
+                "surface-card relative flex flex-col items-center gap-2.5 p-3.5 transition-all duration-300",
+                isMe ? "border-primary/50 bg-primary/5 ring-1 ring-primary/30" : "hover:border-border/80",
+              )}
+            >
+              <div className="relative flex items-center justify-center">
+                <PlayerEntity uid={id} size="sm" showAura className="transition-transform duration-300 hover:scale-105" />
+                <div className="absolute -bottom-1 -right-1 shadow-md">
+                  <PlayerAvatar name={p.name} size={22} />
+                </div>
+              </div>
+              <div className="w-full text-center">
+                <span className="block w-full truncate text-xs font-semibold">{p.name}</span>
+                <span className="text-[10px] text-muted-foreground uppercase tracking-wider font-mono">
+                  {isMe ? "Your Entity" : "Opponent"}
+                </span>
+              </div>
               {id === m.hostId && (
                 <span className="bg-primary/15 text-primary rounded px-1.5 py-0.5 text-[10px] font-bold">HOST</span>
               )}
@@ -648,6 +667,7 @@ function Results({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: 
 
   const winnerIds = standings(m);
   const winnerName = m.players[winnerIds[0]]?.name ?? "Champion";
+  const primaryWinnerId = winnerIds[0];
 
   return (
     <div className="surface-card mx-auto max-w-lg space-y-6 p-6 text-center">
@@ -685,6 +705,20 @@ function Results({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: 
               : "Great duel. Here is your post-match breakdown."}
         </p>
       </div>
+
+      {/* Feature: Winning Entity Animation Stage */}
+      {primaryWinnerId && (
+        <div className="relative mx-auto my-3 flex flex-col items-center justify-center">
+          <div className="absolute -inset-6 rounded-full bg-gradient-to-r from-amber-500/20 via-primary/30 to-purple-500/20 blur-2xl animate-pulse" />
+          <div className="relative flex flex-col items-center">
+            <PlayerEntity uid={primaryWinnerId} size="lg" showAura winner className="transition-transform duration-700" />
+            <div className="mt-2 flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3.5 py-1 text-xs font-black text-amber-400 shadow-lg">
+              <Trophy className="size-3.5 animate-bounce text-amber-400" />
+              <span>Winning Entity • {winnerName}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Rewards Strip (Active Players Only) */}
       {!isSpectator &&
@@ -825,6 +859,7 @@ function Results({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: 
           const pl = m.players[id];
           if (!pl) return null;
           const isMe = !isSpectator && id === uid;
+          const isWinner = rank === 0;
           const playerRp = isMe
             ? currentRp
             : (pl as any)?.rpAfter ?? (pl as any)?.rp ?? 0;
@@ -837,7 +872,12 @@ function Results({ m, uid, isSpectator }: { m: Match; uid: string; isSpectator: 
             <div key={id} className={cn("flex items-center justify-between p-3", isMe && "bg-primary/5 font-bold")}>
               <div className="flex items-center gap-3 min-w-0">
                 <span className="text-muted-foreground w-4 text-xs font-semibold">{rank + 1}</span>
-                <PlayerAvatar name={pl.name} size={32} />
+                <div className="relative shrink-0">
+                  <PlayerAvatar name={pl.name} size={32} />
+                  <div className="absolute -bottom-1 -right-1 shadow-sm">
+                    <PlayerEntity uid={id} size="xs" winner={isWinner} />
+                  </div>
+                </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-sm font-semibold">{pl.name}</span>
