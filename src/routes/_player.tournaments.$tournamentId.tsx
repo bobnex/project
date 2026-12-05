@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Empty, FullLoader, Section } from "@/components/game/ui";
 import { PlayerAvatar } from "@/components/game/Avatar";
+import { PlayerEntity } from "@/components/game/EntityViewer";
 import { useApp } from "@/lib/app-context";
 import { cn } from "@/lib/utils";
 import { pageMeta } from "@/lib/meta";
@@ -146,6 +147,7 @@ function TournamentPage() {
   const registered = me && me.status !== "rejected";
   const champion = players.find((p) => p.status === "champion");
   const opponentName = nextMatch ? (nextMatch.aId === currentUid ? nextMatch.bName : nextMatch.aName) : "";
+  const opponentUid = nextMatch ? (nextMatch.aId === currentUid ? nextMatch.bId : nextMatch.aId) : "";
 
   return (
     <div className="space-y-5">
@@ -171,10 +173,13 @@ function TournamentPage() {
 
         {currentTournament.description && <p className="text-sm">{currentTournament.description}</p>}
 
-        {/* Feature 1: Golden Champion Announcement Banner */}
+        {/* Champion Announcement Banner with Entity Showcase */}
         {champion && (
           <div className="surface-card animate-shimmer border-warning/50 bg-gradient-to-r from-warning/15 via-warning/25 to-warning/15 text-warning flex items-center justify-between rounded-2xl p-4 font-bold shadow-lg shadow-warning/10">
             <div className="flex items-center gap-3">
+              <div className="relative">
+                <PlayerEntity uid={champion.uid} size="sm" showAura />
+              </div>
               <Crown className="size-7 animate-bounce text-warning drop-shadow" />
               <div>
                 <div className="text-[10px] font-black uppercase tracking-widest text-warning/80">Reigning Champion</div>
@@ -222,14 +227,14 @@ function TournamentPage() {
         </div>
       </div>
 
-      {/* Feature 2: Champions Podium if completed or has finalists */}
+      {/* Champions Podium if completed or has finalists */}
       {(currentTournament.status === "completed" || champion) && (
         <Podium fixtures={fixtures} />
       )}
 
-      {/* Feature 3: Next Match Ready / Versus Clash Hero Banner */}
+      {/* Feature: Next Match Ready / Versus Entity Confrontation Hero Banner */}
       {nextMatch && currentTournament.status === "running" && (
-        <div className="surface-card border-primary/50 relative overflow-hidden p-5 shadow-md">
+        <div className="surface-card border-primary/50 relative overflow-hidden p-5 shadow-lg bg-gradient-to-b from-card/90 to-card">
           <div className="mb-3 flex items-center justify-between">
             <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary">
               <Swords className="size-4" /> Next tournament match ready
@@ -241,29 +246,42 @@ function TournamentPage() {
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 py-2">
-            <div className="animate-vs-left flex flex-1 flex-col items-center gap-1">
-              <PlayerAvatar name={currentUsername} size={52} />
+          <div className="flex items-center justify-between gap-3 py-3">
+            {/* You: Player + Entity Companion */}
+            <div className="animate-vs-left flex flex-1 flex-col items-center gap-1.5 text-center">
+              <div className="relative flex items-center justify-center">
+                <PlayerEntity uid={currentUid} size="md" showAura />
+                <div className="absolute -bottom-1 -right-1 border-2 border-background rounded-full overflow-hidden shadow">
+                  <PlayerAvatar name={currentUsername} size={28} />
+                </div>
+              </div>
               <span className="max-w-28 truncate text-xs font-bold">{currentUsername}</span>
-              <span className="text-muted-foreground text-[10px]">You</span>
+              <span className="text-primary text-[10px] font-semibold">Your Entity</span>
             </div>
 
+            {/* Duel VS Centerpiece */}
             <div className="flex flex-col items-center gap-1 px-2">
-              <div className="animate-pop flex size-10 items-center justify-center rounded-full bg-primary font-black text-primary-foreground shadow-lg shadow-primary/25">
+              <div className="animate-pop flex size-11 items-center justify-center rounded-full bg-primary font-black text-primary-foreground shadow-lg shadow-primary/30">
                 VS
               </div>
               <span className="text-muted-foreground text-[10px] font-semibold">Round {nextMatch.round}</span>
             </div>
 
-            <div className="animate-vs-right flex flex-1 flex-col items-center gap-1">
-              <PlayerAvatar name={opponentName} size={52} />
+            {/* Rival: Opponent + Entity Companion */}
+            <div className="animate-vs-right flex flex-1 flex-col items-center gap-1.5 text-center">
+              <div className="relative flex items-center justify-center">
+                <PlayerEntity uid={opponentUid} size="md" showAura />
+                <div className="absolute -bottom-1 -right-1 border-2 border-background rounded-full overflow-hidden shadow">
+                  <PlayerAvatar name={opponentName} size={28} />
+                </div>
+              </div>
               <span className="max-w-28 truncate text-xs font-bold">{opponentName}</span>
-              <span className="text-muted-foreground text-[10px]">Rival</span>
+              <span className="text-muted-foreground text-[10px] font-semibold">Rival Entity</span>
             </div>
           </div>
 
           <Button
-            className="mt-4 w-full font-bold"
+            className="mt-4 w-full font-bold shadow-md shadow-primary/20"
             size="lg"
             disabled={!!busy}
             onClick={() => play(nextMatch)}
@@ -424,6 +442,7 @@ function Table({
                 <td className="p-2">{i + 1}</td>
                 <td className="p-2 font-semibold">
                   <span className="flex items-center gap-2">
+                    <PlayerEntity uid={p.uid} size="xs" />
                     {p.name}
                     {p.status === "eliminated" && <span className="text-muted-foreground text-xs">out</span>}
                   </span>
@@ -546,11 +565,17 @@ function FixtureRow({
         </span>
       </div>
       <div className="flex items-center gap-3">
-        <div className={cn("flex-1 truncate text-right font-semibold", f.winnerId === f.aId && "text-success font-bold")}>{f.aName}</div>
+        <div className={cn("flex-1 truncate text-right font-semibold flex items-center justify-end gap-1.5", f.winnerId === f.aId && "text-success font-bold")}>
+          <span>{f.aName}</span>
+          <PlayerEntity uid={f.aId} size="xs" />
+        </div>
         <div className="tabular bg-muted rounded-lg px-2 py-1 text-sm font-bold">
           {f.status === "completed" ? `${f.scoreA} – ${f.scoreB}` : "vs"}
         </div>
-        <div className={cn("flex-1 truncate font-semibold", f.winnerId === f.bId && "text-success font-bold")}>{f.bName}</div>
+        <div className={cn("flex-1 truncate font-semibold flex items-center gap-1.5", f.winnerId === f.bId && "text-success font-bold")}>
+          <PlayerEntity uid={f.bId} size="xs" />
+          <span>{f.bName}</span>
+        </div>
       </div>
       {(onPlay && mineFx && open && !late) || spectatorAction ? (
         <div className="flex flex-wrap justify-end gap-2 pt-1">
@@ -583,6 +608,7 @@ function PlayerList({ players }: { players: TournamentPlayer[] }) {
     <div className="grid gap-2 sm:grid-cols-2">
       {list.map((p) => (
         <div key={p.uid} className="surface-card flex items-center gap-3 p-3">
+          <PlayerEntity uid={p.uid} size="xs" />
           <PlayerAvatar name={p.name} size={32} />
           <span className="flex-1 truncate font-semibold">{p.name}</span>
           <Badge variant={p.status === "champion" ? "default" : p.status === "eliminated" ? "secondary" : "outline"}>
