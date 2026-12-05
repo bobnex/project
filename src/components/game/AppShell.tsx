@@ -1,30 +1,32 @@
+import { Link, useLocation } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import {
-  House,
-  Swords,
-  Shield,
-  ClipboardList,
   Award,
-  Trophy,
-  Users,
-  UserRound,
-  ShoppingBag,
+  Bell,
+  ClipboardList,
+  Coins,
   HelpCircle,
+  House,
   Orbit,
+  Settings,
+  Shield,
+  ShieldCheck,
+  ShoppingBag,
+  Swords,
+  Trophy,
+  UserRound,
+  Users,
 } from "lucide-react";
 
-export const NAV = [
-  { to: "/home", label: "Home", icon: House },
-  { to: "/battle", label: "Battle", icon: Swords },
-  { to: "/entity", label: "Entity", icon: Orbit },
-  { to: "/clans", label: "Clans", icon: Shield },
-  { to: "/cbt", label: "CBT", icon: ClipboardList },
-  { to: "/tournaments", label: "Cups", icon: Award },
-  { to: "/rankings", label: "Rankings", icon: Trophy },
-  { to: "/friends", label: "Friends", icon: Users },
-  { to: "/profile", label: "Profile", icon: UserRound },
-  { to: "/shop", label: "Shop", icon: ShoppingBag },
-  { to: "/help", label: "Help", icon: HelpCircle },
-] as const;
+import { useApp } from "@/lib/app-context";
+import { settlePending } from "@/lib/engine";
+import { cn } from "@/lib/utils";
+import { BrandMark, BrandName } from "./Brand";
+import { CosmeticAvatar } from "./CosmeticPreview";
+import { useCosmetics } from "@/lib/cosmetics-store";
+import { ClanWarInviteListener } from "./ClanWarInviteListener";
 
 
 const TITLES: Record<string, string> = {
