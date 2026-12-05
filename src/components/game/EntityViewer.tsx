@@ -67,47 +67,47 @@ export function EntityViewer({
       case "verdant":
         return {
           primary: "#10b981",
-          coreDark: "#022c22",
-          coreMid: "#065f46",
-          coreLight: "#34d399",
+          coreDark: "#064e3b",
+          coreMid: "#047857",
+          coreLight: "#6ee7b7",
           glow: "rgba(16, 185, 129, 0.55)",
-          accent: "#6ee7b7",
+          accent: "#a7f3d0",
         };
       case "inferno":
         return {
-          primary: "#ef4444",
+          primary: "#f97316",
           coreDark: "#450a0a",
-          coreMid: "#b91c1c",
-          coreLight: "#f87171",
-          glow: "rgba(239, 68, 68, 0.65)",
-          accent: "#fca5a5",
+          coreMid: "#c2410c",
+          coreLight: "#fbbf24",
+          glow: "rgba(239, 68, 68, 0.6)",
+          accent: "#fed7aa",
         };
       case "titan":
         return {
           primary: "#d97706",
-          coreDark: "#451a03",
-          coreMid: "#78350f",
-          coreLight: "#fbbf24",
-          glow: "rgba(217, 119, 6, 0.5)",
-          accent: "#fde68a",
+          coreDark: "#0c0a09",
+          coreMid: "#292524",
+          coreLight: "#78716c",
+          glow: "rgba(217, 119, 6, 0.45)",
+          accent: "#fef08a",
         };
       case "frost":
         return {
-          primary: "#38bdf8",
-          coreDark: "#0c4a6e",
-          coreMid: "#0284c7",
-          coreLight: "#bae6fd",
-          glow: "rgba(56, 189, 248, 0.55)",
+          primary: "#06b6d4",
+          coreDark: "#082f49",
+          coreMid: "#0e7490",
+          coreLight: "#a5f3fc",
+          glow: "rgba(6, 182, 212, 0.55)",
           accent: "#e0f2fe",
         };
       case "void":
         return {
           primary: "#a855f7",
-          coreDark: "#050507",
-          coreMid: "#09090b",
-          coreLight: "#3b0764",
-          glow: "rgba(168, 85, 247, 0.7)",
-          accent: "#e9d5ff",
+          coreDark: "#09090b",
+          coreMid: "#3b0764",
+          coreLight: "#ec4899",
+          glow: "rgba(236, 72, 153, 0.55)",
+          accent: "#f472b6",
         };
       case "nova":
       default:
@@ -169,7 +169,9 @@ export function EntityViewer({
           <circle cx="45" cy="145" r="2" fill={colorConfig.accent} className="animate-ping" style={{ animationDuration: "3.5s" }} />
         </g>
 
-        {/* NOVA: Crystalline Core + Dual Tilted Orbital Rings */}
+        {/* ======================================================== */}
+        {/* NOVA: Crystalline Core + Dual Tilted Orbital Rings       */}
+        {/* ======================================================== */}
         {entityId === "nova" && (
           <g>
             <ellipse
@@ -214,7 +216,9 @@ export function EntityViewer({
           </g>
         )}
 
-        {/* ONYX: Floating Obsidian Fragments + Violet Singularity */}
+        {/* ======================================================== */}
+        {/* ONYX: Floating Obsidian Fragments + Violet Singularity   */}
+        {/* ======================================================== */}
         {entityId === "onyx" && (
           <g>
             <circle cx="100" cy="100" r="62" fill="none" stroke="#27272a" strokeWidth="1" strokeDasharray="4 8" opacity="0.6" />
@@ -238,7 +242,9 @@ export function EntityViewer({
           </g>
         )}
 
-        {/* FLUX: Futuristic Segmented Hexagon + Electric Arcs */}
+        {/* ======================================================== */}
+        {/* FLUX: Futuristic Segmented Hexagon + Electric Arcs       */}
+        {/* ======================================================== */}
         {entityId === "flux" && (
           <g>
             <polygon
@@ -266,7 +272,9 @@ export function EntityViewer({
           </g>
         )}
 
-        {/* AETHER: Radiant Celestial Crystal + Solar Tori & Rays */}
+        {/* ======================================================== */}
+        {/* AETHER: Radiant Celestial Crystal + Solar Tori & Rays    */}
+        {/* ======================================================== */}
         {entityId === "aether" && (
           <g>
             <g opacity="0.45" stroke={colorConfig.primary} strokeWidth="1.5">
@@ -294,155 +302,185 @@ export function EntityViewer({
           </g>
         )}
 
-        {/* VERDANT: Crystalline Flora Core + Orbiting Spore Nodes */}
+        {/* ======================================================== */}
+        {/* VERDANT: Emerald Crystalline Core + Orbital Bio Rings    */}
+        {/* ======================================================== */}
         {entityId === "verdant" && (
           <g>
-            <ellipse
-              cx="100"
-              cy="100"
-              rx="70"
-              ry="30"
-              fill="none"
-              stroke={colorConfig.primary}
-              strokeWidth="1.8"
-              strokeDasharray="10 8 16 6"
-              opacity="0.75"
-              transform="rotate(-40 100 100)"
-              filter={`url(#glow-${entityId})`}
-            />
-            {/* Organic Branching Leaves */}
-            <path
-              d="M100,48 C120,68 135,85 140,105 C125,100 110,95 100,100 Z"
-              fill={colorConfig.coreMid}
-              stroke={colorConfig.accent}
-              strokeWidth="1.5"
-              opacity="0.85"
-            />
-            <path
-              d="M100,48 C80,68 65,85 60,105 C75,100 90,95 100,100 Z"
-              fill={colorConfig.coreDark}
-              stroke={colorConfig.primary}
-              strokeWidth="1.5"
-              opacity="0.85"
-            />
-            <path
-              d="M100,152 C120,132 135,115 140,95 C125,100 110,105 100,100 Z"
-              fill={colorConfig.coreDark}
-              stroke={colorConfig.primary}
-              strokeWidth="1.5"
-              opacity="0.85"
-            />
-            <path
-              d="M100,152 C80,132 65,115 60,95 C75,100 90,105 100,100 Z"
-              fill={colorConfig.coreMid}
-              stroke={colorConfig.accent}
-              strokeWidth="1.5"
-              opacity="0.85"
-            />
-            {/* Central Bio-Seed Core */}
-            <circle cx="100" cy="100" r="18" fill={`url(#grad-${entityId})`} stroke={colorConfig.accent} strokeWidth="2" filter={`url(#glow-${entityId})`} />
-            <circle cx="100" cy="100" r="8" fill={colorConfig.accent} className="animate-pulse" />
-            {/* Spore satellites */}
-            <circle cx="68" cy="62" r="3" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-            <circle cx="132" cy="138" r="3" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
-            <circle cx="145" cy="68" r="2.5" fill={colorConfig.accent} />
-            <circle cx="55" cy="132" r="2.5" fill={colorConfig.primary} />
-          </g>
-        )}
-
-        {/* INFERNO: Molten Magma Core + Dynamic Flame Flares */}
-        {entityId === "inferno" && (
-          <g>
-            <circle cx="100" cy="100" r="64" fill="none" stroke={colorConfig.primary} strokeWidth="1.5" strokeDasharray="18 12" opacity="0.6" filter={`url(#glow-${entityId})`} />
-            {/* Radiating Flame Spikes */}
-            <polygon points="100,24 108,52 92,52" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-            <polygon points="100,176 108,148 92,148" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
-            <polygon points="24,100 52,92 52,108" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
-            <polygon points="176,100 148,92 148,108" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-            <polygon points="46,46 70,62 62,70" fill={colorConfig.primary} />
-            <polygon points="154,154 130,138 138,130" fill={colorConfig.accent} />
-            <polygon points="154,46 138,70 130,62" fill={colorConfig.primary} />
-            <polygon points="46,154 62,130 70,138" fill={colorConfig.accent} />
-            {/* Central Magma Sphere */}
-            <circle cx="100" cy="100" r="30" fill={`url(#grad-${entityId})`} stroke={colorConfig.accent} strokeWidth="2.5" filter={`url(#glow-${entityId})`} />
-            {/* Convection Heat Distortion Arcs */}
-            <path d="M85,90 Q100,75 115,90" fill="none" stroke={colorConfig.accent} strokeWidth="2.5" strokeLinecap="round" />
-            <path d="M82,110 Q100,125 118,110" fill="none" stroke={colorConfig.accent} strokeWidth="2.5" strokeLinecap="round" />
-            <circle cx="100" cy="100" r="10" fill="#fef08a" className="animate-pulse" />
-          </g>
-        )}
-
-        {/* TITAN: Segmented Granite Monolith + Tectonic Orbitals */}
-        {entityId === "titan" && (
-          <g>
-            <circle cx="100" cy="100" r="66" fill="none" stroke={colorConfig.primary} strokeWidth="2" strokeDasharray="24 16" opacity="0.65" />
-            <circle cx="100" cy="100" r="50" fill="none" stroke={colorConfig.coreMid} strokeWidth="1.5" strokeDasharray="10 14" opacity="0.75" />
-            {/* Orbiting Tectonic Slabs */}
-            <rect x="28" y="92" width="16" height="16" transform="rotate(45 36 100)" fill={colorConfig.coreDark} stroke={colorConfig.primary} strokeWidth="1.5" />
-            <rect x="156" y="92" width="16" height="16" transform="rotate(45 164 100)" fill={colorConfig.coreDark} stroke={colorConfig.accent} strokeWidth="1.5" />
-            <rect x="92" y="28" width="16" height="16" transform="rotate(45 100 36)" fill={colorConfig.coreMid} stroke={colorConfig.accent} strokeWidth="1.5" />
-            <rect x="92" y="156" width="16" height="16" transform="rotate(45 100 164)" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.5" />
-            {/* Central Monolith */}
-            <polygon
-              points="100,48 132,74 132,126 100,152 68,126 68,74"
-              fill={`url(#grad-${entityId})`}
-              stroke={colorConfig.accent}
-              strokeWidth="2.5"
-              filter={`url(#glow-${entityId})`}
-            />
-            {/* Glowing Runic Seams */}
-            <line x1="100" y1="48" x2="100" y2="152" stroke={colorConfig.accent} strokeWidth="2" />
-            <line x1="68" y1="100" x2="132" y2="100" stroke={colorConfig.accent} strokeWidth="2" />
-            <circle cx="100" cy="100" r="8" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-          </g>
-        )}
-
-        {/* FROST: Hexagonal Glacial Prism + Blizzard Needles */}
-        {entityId === "frost" && (
-          <g>
-            <polygon
-              points="100,28 162,64 162,136 100,172 38,136 38,64"
-              fill="none"
-              stroke={colorConfig.primary}
-              strokeWidth="1.5"
-              strokeDasharray="12 8"
-              opacity="0.65"
-              filter={`url(#glow-${entityId})`}
-            />
-            {/* Orbiting Cryo Needles */}
-            <polygon points="100,20 103,42 97,42" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-            <polygon points="100,180 103,158 97,158" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
-            <polygon points="20,100 42,97 42,103" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
-            <polygon points="180,100 158,97 158,103" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-            {/* Faceted Rhomboid Diamond Core */}
-            <polygon
-              points="100,44 140,100 100,156 60,100"
-              fill={`url(#grad-${entityId})`}
-              stroke={colorConfig.accent}
-              strokeWidth="2"
-              filter={`url(#glow-${entityId})`}
-            />
-            {/* Internal Ice Facets */}
-            <polygon points="100,44 140,100 100,100" fill={colorConfig.coreLight} opacity="0.75" />
-            <polygon points="100,100 140,100 100,156" fill={colorConfig.coreMid} opacity="0.6" />
-            <polygon points="100,44 60,100 100,100" fill={colorConfig.coreMid} opacity="0.5" />
-            <polygon points="100,100 60,100 100,156" fill={colorConfig.coreDark} opacity="0.8" />
-            <circle cx="100" cy="100" r="6" fill="#ffffff" filter={`url(#glow-${entityId})`} />
-          </g>
-        )}
-
-        {/* VOID: Event Horizon + Gravitational Lensing Distortion */}
-        {entityId === "void" && (
-          <g>
+            {/* Outer Organic Energy Ellipse */}
             <ellipse
               cx="100"
               cy="100"
               rx="76"
-              ry="22"
+              ry="30"
               fill="none"
               stroke={colorConfig.primary}
               strokeWidth="2"
-              strokeDasharray="20 10 12 8"
+              strokeDasharray="16 10 24 8"
+              opacity="0.8"
+              transform="rotate(-35 100 100)"
+              filter={`url(#glow-${entityId})`}
+            />
+            <ellipse
+              cx="100"
+              cy="100"
+              rx="72"
+              ry="28"
+              fill="none"
+              stroke={colorConfig.accent}
+              strokeWidth="1.5"
+              strokeDasharray="6 8 14 6"
+              opacity="0.75"
+              transform="rotate(45 100 100)"
+              filter={`url(#glow-${entityId})`}
+            />
+
+            {/* Orbiting Leaf Shards */}
+            <g transform="rotate(20 100 100)">
+              <polygon points="100,22 108,34 100,44 92,34" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
+              <polygon points="100,156 108,168 100,178 92,168" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
+              <polygon points="34,100 44,92 56,100 44,108" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
+              <polygon points="166,100 156,92 144,100 156,108" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
+            </g>
+
+            {/* Inner Chlorophyll Bloom Core */}
+            <circle cx="100" cy="100" r="30" fill={`url(#pulse-${entityId})`} />
+
+            {/* Central Emerald Crystal Prism */}
+            <g filter={`url(#glow-${entityId})`}>
+              <polygon points="100,42 134,80 134,120 100,158 66,120 66,80" fill={`url(#grad-${entityId})`} stroke={colorConfig.accent} strokeWidth="2" />
+              <polygon points="100,42 100,158 134,100" fill={colorConfig.coreLight} opacity="0.6" />
+              <polygon points="100,42 100,158 66,100" fill={colorConfig.coreDark} opacity="0.5" />
+              <line x1="100" y1="42" x2="100" y2="158" stroke={colorConfig.accent} strokeWidth="1.8" opacity="0.9" />
+              <line x1="66" y1="100" x2="134" y2="100" stroke={colorConfig.accent} strokeWidth="1.4" opacity="0.8" />
+            </g>
+          </g>
+        )}
+
+        {/* ======================================================== */}
+        {/* INFERNO: Molten Magma Core + Ascending Thermal Crowns    */}
+        {/* ======================================================== */}
+        {entityId === "inferno" && (
+          <g>
+            {/* Thermal Distortion Corona */}
+            <circle cx="100" cy="100" r="66" fill="none" stroke={colorConfig.primary} strokeWidth="1.5" strokeDasharray="12 12" opacity="0.5" />
+            <circle cx="100" cy="100" r="48" fill="none" stroke={colorConfig.accent} strokeWidth="1.2" strokeDasharray="6 10" opacity="0.6" />
+
+            {/* Orbiting Magma Shards */}
+            <polygon points="100,24 112,42 98,40" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+            <polygon points="160,70 148,84 140,74" fill={colorConfig.coreMid} stroke={colorConfig.accent} strokeWidth="1.2" />
+            <polygon points="152,142 138,136 142,152" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+            <polygon points="46,142 60,136 56,152" fill={colorConfig.coreMid} stroke={colorConfig.accent} strokeWidth="1.2" />
+            <polygon points="40,70 52,84 60,74" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+
+            {/* Molten Core Glow */}
+            <circle cx="100" cy="100" r="34" fill={`url(#pulse-${entityId})`} />
+
+            {/* Central Flame Crown Crystal */}
+            <g filter={`url(#glow-${entityId})`}>
+              <polygon points="100,36 128,78 142,118 100,162 58,118 72,78" fill={`url(#grad-${entityId})`} stroke={colorConfig.accent} strokeWidth="2.5" />
+              <polygon points="100,36 100,162 142,118" fill={colorConfig.coreLight} opacity="0.55" />
+              <polygon points="100,36 100,162 58,118" fill={colorConfig.coreDark} opacity="0.75" />
+              <circle cx="100" cy="106" r="14" fill={colorConfig.accent} opacity="0.9" className="animate-pulse" />
+            </g>
+          </g>
+        )}
+
+        {/* ======================================================== */}
+        {/* TITAN: Monolithic Earth Citadel + Runic Ward Pillars     */}
+        {/* ======================================================== */}
+        {entityId === "titan" && (
+          <g>
+            {/* Outer Concentric Aegis Boundaries */}
+            <polygon
+              points="100,22 168,62 168,138 100,178 32,138 32,62"
+              fill="none"
+              stroke={colorConfig.primary}
+              strokeWidth="2"
+              strokeDasharray="20 12"
+              opacity="0.7"
+            />
+            <polygon
+              points="100,36 156,68 156,132 100,164 44,132 44,68"
+              fill="none"
+              stroke={colorConfig.accent}
+              strokeWidth="1.2"
+              strokeDasharray="8 8"
+              opacity="0.5"
+            />
+
+            {/* Heavy Floating Monolith Brackets */}
+            <rect x="94" y="16" width="12" height="18" rx="2" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+            <rect x="94" y="166" width="12" height="18" rx="2" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+            <rect x="18" y="94" width="18" height="12" rx="2" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+            <rect x="164" y="94" width="18" height="12" rx="2" fill={colorConfig.coreMid} stroke={colorConfig.primary} strokeWidth="1.2" />
+
+            {/* Central Armored Monolith */}
+            <g filter={`url(#glow-${entityId})`}>
+              <polygon points="100,52 136,72 136,128 100,148 64,128 64,72" fill={`url(#grad-${entityId})`} stroke={colorConfig.accent} strokeWidth="2.5" />
+              <polygon points="100,52 100,148 136,100" fill={colorConfig.coreLight} opacity="0.4" />
+              <polygon points="100,52 100,148 64,100" fill={colorConfig.coreDark} opacity="0.8" />
+              {/* Molten Seismic Core Inlay */}
+              <line x1="100" y1="52" x2="100" y2="148" stroke={colorConfig.accent} strokeWidth="2.5" />
+              <line x1="64" y1="100" x2="136" y2="100" stroke={colorConfig.accent} strokeWidth="2.5" />
+            </g>
+          </g>
+        )}
+
+        {/* ======================================================== */}
+        {/* FROST: Cryo Hex-Star Core + Glacial Ice Spire Halos      */}
+        {/* ======================================================== */}
+        {entityId === "frost" && (
+          <g>
+            {/* Hexagonal Frost Star Needles */}
+            <g stroke={colorConfig.primary} strokeWidth="1.8" opacity="0.75" filter={`url(#glow-${entityId})`}>
+              <line x1="100" y1="18" x2="100" y2="182" />
+              <line x1="29" y1="59" x2="171" y2="141" />
+              <line x1="29" y1="141" x2="171" y2="59" />
+            </g>
+
+            {/* Sub-Zero Concentric Rings */}
+            <circle cx="100" cy="100" r="64" fill="none" stroke={colorConfig.accent} strokeWidth="1.5" strokeDasharray="14 10 6 10" opacity="0.8" />
+            <circle cx="100" cy="100" r="44" fill="none" stroke={colorConfig.primary} strokeWidth="1.2" strokeDasharray="8 8" opacity="0.6" />
+
+            {/* Orbiting Diamond Frost Shards */}
+            <polygon points="100,26 104,34 100,42 96,34" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
+            <polygon points="100,158 104,166 100,174 96,166" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
+            <polygon points="36,63 44,67 40,75 32,71" fill={colorConfig.primary} />
+            <polygon points="164,137 156,133 160,125 168,129" fill={colorConfig.primary} />
+            <polygon points="36,137 32,129 40,125 44,133" fill={colorConfig.primary} />
+            <polygon points="164,63 168,71 160,75 156,67" fill={colorConfig.primary} />
+
+            {/* Central Cryo Prism Gem */}
+            <g filter={`url(#glow-${entityId})`}>
+              <polygon
+                points="100,56 128,72 128,128 100,144 72,128 72,72"
+                fill={`url(#grad-${entityId})`}
+                stroke={colorConfig.accent}
+                strokeWidth="2"
+              />
+              <polygon points="100,56 100,144 128,100" fill={colorConfig.coreLight} opacity="0.7" />
+              <polygon points="100,56 100,144 72,100" fill={colorConfig.coreMid} opacity="0.5" />
+              <circle cx="100" cy="100" r="10" fill={colorConfig.accent} opacity="0.95" />
+            </g>
+          </g>
+        )}
+
+        {/* ======================================================== */}
+        {/* VOID: Event Horizon Vortex + Quantum Reality Tears       */}
+        {/* ======================================================== */}
+        {entityId === "void" && (
+          <g>
+            {/* Dual Tilted Gravitational Distortion Ellipses */}
+            <ellipse
+              cx="100"
+              cy="100"
+              rx="76"
+              ry="24"
+              fill="none"
+              stroke={colorConfig.primary}
+              strokeWidth="2"
+              strokeDasharray="18 10 8 10"
               opacity="0.85"
               transform="rotate(-25 100 100)"
               filter={`url(#glow-${entityId})`}
@@ -454,22 +492,34 @@ export function EntityViewer({
               ry="22"
               fill="none"
               stroke={colorConfig.accent}
-              strokeWidth="1.5"
-              strokeDasharray="14 12"
+              strokeWidth="1.6"
+              strokeDasharray="10 8 20 6"
               opacity="0.7"
-              transform="rotate(35 100 100)"
+              transform="rotate(40 100 100)"
               filter={`url(#glow-${entityId})`}
             />
-            {/* Warped Light Shards */}
-            <g transform="rotate(65 100 100)">
-              <polygon points="100,24 104,36 96,36" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
-              <polygon points="100,176 104,164 96,164" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
-            </g>
-            {/* Pure Black Event Horizon Core with Ultraviolet Corona */}
-            <circle cx="100" cy="100" r="32" fill="none" stroke={colorConfig.primary} strokeWidth="2.5" filter={`url(#glow-${entityId})`} />
-            <circle cx="100" cy="100" r="26" fill="#000000" />
-            <circle cx="100" cy="100" r="14" fill="#050507" stroke={colorConfig.accent} strokeWidth="1" />
-            <circle cx="100" cy="100" r="6" fill={colorConfig.primary} opacity="0.9" className="animate-pulse" />
+
+            {/* Accretion Disk Orbiters */}
+            <circle cx="36" cy="72" r="3" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
+            <circle cx="164" cy="128" r="3.5" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
+            <polygon points="100,24 105,32 100,40 95,32" fill={colorConfig.primary} filter={`url(#glow-${entityId})`} />
+            <polygon points="100,160 105,168 100,176 95,168" fill={colorConfig.accent} filter={`url(#glow-${entityId})`} />
+
+            {/* Central Singularity & Event Horizon */}
+            <circle cx="100" cy="100" r="32" fill={`url(#pulse-${entityId})`} />
+            <circle cx="100" cy="100" r="22" fill="#09090b" stroke={colorConfig.accent} strokeWidth="2.5" filter={`url(#glow-${entityId})`} />
+            <circle cx="100" cy="100" r="14" fill="#000000" />
+            <circle cx="100" cy="100" r="6" fill={colorConfig.primary} opacity="0.9" className="animate-ping" style={{ animationDuration: "2s" }} />
+
+            {/* Reality Tear Fracture Lightning */}
+            <path
+              d="M100,74 L106,88 L92,98 L104,114 L98,126"
+              fill="none"
+              stroke={colorConfig.accent}
+              strokeWidth="2"
+              strokeLinecap="round"
+              filter={`url(#glow-${entityId})`}
+            />
           </g>
         )}
       </svg>
