@@ -1,21 +1,26 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ENTITY_DEFINITIONS,
   type EntityEquippedState,
   type EntityId,
+  type UserEntityProfile,
 } from "@/lib/entity";
+import { useApp } from "@/lib/app-context";
+import { fetchEntityProfile } from "@/lib/entity-store";
+import { cn } from "@/lib/utils";
 
 interface EntityViewerProps {
   entityId: EntityId;
   customization?: Partial<EntityEquippedState>;
-  size?: "sm" | "md" | "lg" | "hero";
+  size?: "xs" | "sm" | "md" | "lg" | "hero";
   interactive?: boolean;
   className?: string;
   showAura?: boolean;
 }
 
 const SIZE_MAP = {
-  sm: "w-16 h-16",
+  xs: "w-8 h-8",
+  sm: "w-14 h-14",
   md: "w-32 h-32",
   lg: "w-56 h-56",
   hero: "w-72 h-72 sm:w-96 sm:h-96",
@@ -323,6 +328,52 @@ export function EntityViewer({
           </g>
         )}
       </svg>
+    </div>
+  );
+}
+
+export function PlayerEntity({
+  uid,
+  entityId,
+  size = "xs",
+  className = "",
+  showAura = false,
+  winner = false,
+}: {
+  uid?: string;
+  entityId?: EntityId;
+  size?: "xs" | "sm" | "md" | "lg" | "hero";
+  className?: string;
+  showAura?: boolean;
+  winner?: boolean;
+}) {
+  const { fb } = useApp();
+  const [profile, setProfile] = useState<UserEntityProfile | null>(null);
+
+  useEffect(() => {
+    if (!fb || !uid) return;
+    let active = true;
+    fetchEntityProfile(fb.db, uid)
+      .then((p) => {
+        if (active) setProfile(p);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [fb, uid]);
+
+  const activeId = entityId || profile?.activeEntityId || "nova";
+  const custom = profile?.customizations?.[activeId];
+
+  return (
+    <div className={cn("relative flex items-center justify-center", winner && "animate-pulse scale-110", className)}>
+      <EntityViewer
+        entityId={activeId}
+        customization={custom}
+        size={size}
+        showAura={showAura || winner}
+      />
     </div>
   );
 }
