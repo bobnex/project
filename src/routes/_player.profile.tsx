@@ -11,9 +11,11 @@ import {
   GraduationCap,
   Handshake,
   Moon,
+  Orbit,
   Percent,
   Settings,
   Shield,
+  Sparkles,
   Sun,
   Swords,
   Target,
@@ -23,11 +25,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CosmeticAvatar } from "@/components/game/CosmeticPreview";
+import { EntityViewer } from "@/components/game/EntityViewer";
 import { RankBadge } from "@/components/game/RankBadge";
 import { TrophyCabinet } from "@/components/game/tournament-extras";
 import { useApp } from "@/lib/app-context";
 import { DEFAULT_COSMETICS, getCardThemeStyle } from "@/lib/cosmetics";
 import { useCosmetics } from "@/lib/cosmetics-store";
+import { ENTITY_RARITY_THEMES } from "@/lib/entity";
+import { useEntity } from "@/lib/entity-store";
 import { useRankedConfig } from "@/lib/ranked-store";
 import { pageMeta } from "@/lib/meta";
 import { cn } from "@/lib/utils";
@@ -200,45 +205,34 @@ const BADGES: BadgeDefinition[] = [
     test: (profile) => profile.tournamentsParticipated >= 1,
   },
   {
-    id: "champions-crown",
-    label: "Champion's Crown",
-    icon: Crown,
+    id: "cup-winner",
+    label: "Cup Winner",
+    icon: Trophy,
     test: (profile) => profile.tournamentsWon >= 1,
-  },
-  {
-    id: "crowd-favourite",
-    label: "Crowd Favourite",
-    icon: Users,
-    test: (profile) => profile.friendChallengesReceived >= 20,
-  },
-  {
-    id: "legendary-status",
-    label: "Legendary Status",
-    icon: Crown,
-    test: (profile) => profile.rp >= 4500,
   },
 ];
 
 function Profile() {
-  const { fb, user, profile } = useApp();
-  const { settings, wallet } = useCosmetics();
+  const { profile, user, fb, settings } = useApp();
+  const { wallet } = useCosmetics();
+  const { profile: entityProfile, activeDef, activeEquipped } = useEntity();
+  const rarityTheme = ENTITY_RARITY_THEMES[activeDef.rarity];
   const rankedCfg = useRankedConfig(fb?.db);
   const [history, setHistory] = useState<HistoryItem[]>([]);
 
   useEffect(() => {
     if (!fb || !user) return;
-
     return onSnapshot(
       query(
         collection(fb.db, "users", user.uid, "history"),
         orderBy("at", "desc"),
-        limit(100),
+        limit(20),
       ),
-      (snapshot) => {
+      (snap) => {
         setHistory(
-          snapshot.docs.map((document) => ({
-            id: document.id,
-            ...(document.data() as Omit<HistoryItem, "id">),
+          snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<HistoryItem, "id">),
           })),
         );
       },
@@ -247,17 +241,18 @@ function Profile() {
 
   if (!profile) return null;
 
-  const winRate = profile.battles
-    ? Math.round((profile.wins / profile.battles) * 100)
-    : 0;
+  const winRate =
+    profile.battles > 0
+      ? Math.round((profile.wins / profile.battles) * 100)
+      : 0;
 
   const achievementProfile: AchievementProfile = {
-    battles: profile.battles ?? 0,
-    wins: profile.wins ?? 0,
-    losses: profile.losses ?? 0,
+    battles: profile.battles,
+    wins: profile.wins,
+    losses: profile.battles - profile.wins,
     streak: profile.streak ?? 0,
     bestStreak: profile.bestStreak ?? 0,
-    level: profile.level ?? 1,
+    level: profile.level,
     rp: profile.rp ?? 0,
     cbtCompleted: profile.cbtCompleted ?? 0,
     cbtBestScore: profile.cbtBestScore ?? 0,
@@ -367,6 +362,58 @@ function Profile() {
             Customize player
           </Link>
         </Button>
+      </div>
+
+      {/* Feature 1: Large Entity Display & Identity Card */}
+      <div className="surface-card relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-b from-primary/10 via-card to-card p-6 text-center shadow-lg">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="grid size-8 place-items-center rounded-lg bg-primary/20 text-primary">
+              <Orbit className="size-4" />
+            </span>
+            <div className="text-left">
+              <div className="text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
+                Digital Identity
+              </div>
+              <div className="font-display text-sm font-extrabold text-foreground">
+                {activeDef.name} — {activeDef.title}
+              </div>
+            </div>
+          </div>
+          <span
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider shadow-sm",
+              rarityTheme.badgeBg,
+              rarityTheme.badgeBorder,
+              rarityTheme.badgeText,
+            )}
+          >
+            {rarityTheme.label}
+          </span>
+        </div>
+
+        {/* Large High-Resolution Entity Showcase */}
+        <div className="my-4 flex items-center justify-center py-2">
+          <EntityViewer
+            entityId={entityProfile.activeEntityId}
+            customization={activeEquipped}
+            size="hero"
+            showAura
+          />
+        </div>
+
+        <p className="text-muted-foreground mx-auto max-w-md text-xs leading-relaxed">
+          {activeDef.description}
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <Button asChild variant="default" size="sm" className="shadow-glow font-bold">
+            <Link to="/entity">
+              <Sparkles className="mr-2 size-4" />
+              Customize in Entity Studio
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
