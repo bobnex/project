@@ -1,42 +1,105 @@
 // src/lib/voice-session.ts
-import { addDoc, collection, deleteDoc, doc, onSnapshot, setDoc, type Firestore } from "firebase/firestore";
-import { voicePeers } from "./voice-rules";
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  setDoc,
+  type Firestore,
+} from "firebase/firestore";
+import {
+  MAX_VOICE_BURST_MS,
+  VOICE_BURST_EXPIRATION_MS,
+  voicePeers,
+} from "./voice-rules";
 
-const ICE: RTCConfiguration = {
-  iceServers: [
-    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
-  ],
-};
+/** Synthesized walkie-talkie radio chirp using Web Audio (no external audio files required) */
+function playRadioTone(kind: "start" | "end") {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-type Peer = {
-  sid: string;
-  pc: RTCPeerConnection;
-  audio: HTMLAudioElement;
-  off: (() => void)[];
-  timer: ReturnType<typeof setTimeout>;
-};
+    osc.connect(gain);
+    gain.connect(ctx.destination);
 
-/** Only opted-in, current match participants form a mesh. Each join has fresh signaling IDs. */
+    if (kind === "start") {
+      // High chirping radio open burst
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.06);
+      gain.gain.setValueAtTime(0.12, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.09);
+    } else {
+      // Crisp radio squelch close tone
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(1400, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(500, ctx.currentTime + 0.07);
+      gain.gain.setValueAtTime(0.1, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.08);
+      osc.start(ctx.currentTime);
+      osc.stop(ctx.currentTime + 0.08);
+    }
+  } catch {
+    // Autoplay restrictions or background tab
+  }
+}
+
+/** Detects the best supported browser audio mime type */
+function getPreferredAudioMimeType(): string {
+  if (typeof MediaRecorder === "undefined") return "";
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/ogg;codecs=opus",
+    "audio/mp4",
+  ];
+  for (const mime of candidates) {
+    if (MediaRecorder.isTypeSupported?.(mime)) {
+      return mime;
+    }
+  }
+  return "";
+}
+
+export type VoiceSessionStatus = "idle" | "ready" | "recording" | "transmitting" | "incoming";
+
+/**
+ * Robust Push-to-Talk Walkie-Talkie session.
+ * Zero WebRTC. 100% free and reliable across all cellular networks, VPNs, and mobile firewalls.
+ */
 export class VoiceSession {
   private sid = crypto.randomUUID();
   private stopped = false;
   private stream: MediaStream | null = null;
-  private peers = new Map<string, Peer>();
-  private off: (() => void) | null = null;
+  private recorder: MediaRecorder | null = null;
+  private recordChunks: Blob[] = [];
+  private recordingStartTime = 0;
+  private recordTimeout: ReturnType<typeof setTimeout> | null = null;
+  private offPresence: (() => void) | null = null;
+  private offBursts: (() => void) | null = null;
   private heartbeat: ReturnType<typeof setInterval> | null = null;
-  private published = false;
-  private muted = false;
   private playerIds: string[];
   private members: { uid: string; sid: string; at: number }[] = [];
+  private playedBurstIds = new Set<string>();
+  private muted = false;
+  private currentAudioElement: HTMLAudioElement | null = null;
+  private startedAt = Date.now();
 
   constructor(
     private db: Firestore,
     private matchId: string,
     private uid: string,
     playerIds: string[],
-    private update: (connected: number, total: number) => void,
-    private fail: (message: string) => void,
-    private playbackBlocked: () => void,
+    private onUpdate: (connected: number, total: number) => void,
+    private onFail: (message: string) => void,
+    private onPlaybackBlocked: () => void,
+    private onSpeakerChange?: (speakerUid: string | null) => void,
   ) {
     this.playerIds = playerIds;
   }
@@ -46,10 +109,11 @@ export class VoiceSession {
   }
 
   async start() {
-    if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === "undefined") {
-      throw new Error("Voice isn't supported in this browser.");
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      throw new Error("Voice recording is not supported in this browser.");
     }
 
+    // Acquire mic access
     const local = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -60,41 +124,71 @@ export class VoiceSession {
     });
 
     if (this.stopped) {
-      local.getTracks().forEach((track) => track.stop());
+      local.getTracks().forEach((t) => t.stop());
       return;
     }
 
     this.stream = local;
     local.getAudioTracks().forEach((track) => {
-      track.onended = () => this.fail("Microphone disconnected. Rejoin voice.");
+      track.onended = () => this.onFail("Microphone disconnected. Rejoin comms.");
     });
 
-    this.published = true;
-    await this.publish();
+    // Announce walkie-talkie presence
+    await this.publishPresence();
 
     if (this.stopped) {
       await deleteDoc(this.memberRef()).catch(() => {});
       return;
     }
 
-    this.off = onSnapshot(
+    // Listen to online players in this match
+    this.offPresence = onSnapshot(
       collection(this.db, "matches", this.matchId, "rtc"),
       (snapshot) => {
         this.members = snapshot.docs
           .filter((item) => item.data().kind === "member")
           .map((item) => item.data() as { uid: string; sid: string; at: number });
-        this.sync();
+        this.syncPresence();
       },
-      () => this.fail("Voice access failed. Check the room's Firebase permissions."),
+      () => this.onFail("Comms connection failed. Check room access."),
     );
 
+    // Listen to incoming voice bursts
+    this.offBursts = onSnapshot(
+      collection(this.db, "matches", this.matchId, "voice_bursts"),
+      (snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === "added") {
+            const data = change.doc.data() as {
+              uid: string;
+              audio: string;
+              at: number;
+              durationMs?: number;
+            };
+
+            const isRecent = data.at > this.startedAt - 5_000 && data.at > Date.now() - VOICE_BURST_EXPIRATION_MS;
+            const isFromPeer = data.uid !== this.uid && this.playerIds.includes(data.uid);
+
+            if (isRecent && isFromPeer && !this.playedBurstIds.has(change.doc.id)) {
+              this.playedBurstIds.add(change.doc.id);
+              if (!this.muted) {
+                void this.playIncomingBurst(data.uid, data.audio);
+              }
+            }
+          }
+        });
+      },
+      () => {},
+    );
+
+    // Keep presence alive
     this.heartbeat = setInterval(() => {
-      void this.publish().catch(() => this.fail("Voice connection lost. Rejoin voice."));
-      this.sync();
-    }, 10_000);
+      void this.publishPresence().catch(() => {});
+      this.syncPresence();
+    }, 15_000);
   }
 
-  private publish() {
+  private publishPresence() {
     return setDoc(this.memberRef(), {
       kind: "member",
       uid: this.uid,
@@ -103,308 +197,197 @@ export class VoiceSession {
     });
   }
 
+  private syncPresence() {
+    if (this.stopped) return;
+    const active = voicePeers(this.uid, this.playerIds, this.members, Date.now());
+    this.onUpdate(active.length, this.playerIds.length - 1);
+  }
+
   setPlayers(ids: string[]) {
     this.playerIds = ids;
     if (!ids.includes(this.uid)) this.stop();
-    else this.sync();
+    else this.syncPresence();
   }
 
   setMuted(muted: boolean) {
     this.muted = muted;
-    this.stream?.getAudioTracks().forEach((track) => {
-      track.enabled = !muted;
+    if (muted && this.currentAudioElement) {
+      this.currentAudioElement.pause();
+      this.onSpeakerChange?.(null);
+    }
+  }
+
+  isRecording(): boolean {
+    return this.recorder?.state === "recording";
+  }
+
+  /** Start recording push-to-talk voice burst */
+  startRecording(): boolean {
+    if (this.stopped || !this.stream || this.isRecording()) return false;
+
+    try {
+      playRadioTone("start");
+      const mimeType = getPreferredAudioMimeType();
+      const options: MediaRecorderOptions = {
+        audioBitsPerSecond: 24_000, // 24 kbps produces clear voice at ~3 KB per second
+      };
+      if (mimeType) options.mimeType = mimeType;
+
+      this.recorder = new MediaRecorder(this.stream, options);
+      this.recordChunks = [];
+      this.recordingStartTime = Date.now();
+
+      this.recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          this.recordChunks.push(e.data);
+        }
+      };
+
+      this.recorder.start(250); // collect chunks every 250ms
+
+      // Cap burst duration automatically to prevent excessive sizes
+      this.recordTimeout = setTimeout(() => {
+        if (this.isRecording()) {
+          void this.stopRecording();
+        }
+      }, MAX_VOICE_BURST_MS);
+
+      return true;
+    } catch {
+      this.onFail("Could not activate microphone for voice burst.");
+      return false;
+    }
+  }
+
+  /** Finish recording and transmit audio burst via Firestore */
+  async stopRecording(): Promise<void> {
+    if (this.recordTimeout) {
+      clearTimeout(this.recordTimeout);
+      this.recordTimeout = null;
+    }
+
+    if (!this.recorder || this.recorder.state !== "recording") {
+      return;
+    }
+
+    playRadioTone("end");
+
+    return new Promise((resolve) => {
+      if (!this.recorder) return resolve();
+
+      this.recorder.onstop = async () => {
+        const duration = Date.now() - this.recordingStartTime;
+        // Ignore accidental micro-taps under 350ms
+        if (duration >= 350 && this.recordChunks.length > 0) {
+          const blobType = this.recorder?.mimeType || "audio/webm";
+          const audioBlob = new Blob(this.recordChunks, { type: blobType });
+
+          try {
+            const base64 = await this.blobToBase64(audioBlob);
+            await addDoc(collection(this.db, "matches", this.matchId, "voice_bursts"), {
+              uid: this.uid,
+              sid: this.sid,
+              audio: base64,
+              mimeType: blobType,
+              durationMs: duration,
+              at: Date.now(),
+            });
+          } catch {
+            this.onFail("Failed to send voice message. Try again.");
+          }
+        }
+        this.recordChunks = [];
+        this.recorder = null;
+        resolve();
+      };
+
+      try {
+        this.recorder.stop();
+      } catch {
+        resolve();
+      }
     });
+  }
+
+  /** Plays an incoming voice message with radio sfx */
+  private async playIncomingBurst(speakerUid: string, audioDataUrl: string) {
+    try {
+      playRadioTone("start");
+
+      if (this.currentAudioElement) {
+        this.currentAudioElement.pause();
+        this.currentAudioElement = null;
+      }
+
+      const audio = new Audio(audioDataUrl);
+      this.currentAudioElement = audio;
+      this.onSpeakerChange?.(speakerUid);
+
+      audio.onended = () => {
+        playRadioTone("end");
+        this.onSpeakerChange?.(null);
+        if (this.currentAudioElement === audio) {
+          this.currentAudioElement = null;
+        }
+      };
+
+      audio.onerror = () => {
+        this.onSpeakerChange?.(null);
+      };
+
+      await audio.play();
+    } catch {
+      // Browser blocked autoplay without direct user gesture
+      this.onSpeakerChange?.(null);
+      this.onPlaybackBlocked();
+    }
   }
 
   async resumeAudio() {
-    await Promise.all([...this.peers.values()].map((peer) => peer.audio.play()));
-  }
-
-  private report() {
-    const connected = [...this.peers.values()].filter(
-      (peer) => peer.pc.connectionState === "connected",
-    ).length;
-    this.update(connected, this.peers.size);
-  }
-
-  private sync() {
-    if (this.stopped || !this.stream) return;
-
-    const active = voicePeers(
-      this.uid,
-      this.playerIds,
-      this.members,
-      Date.now(),
-    );
-
-    for (const [uid, peer] of this.peers) {
-      if (!active.some((member) => member.uid === uid && member.sid === peer.sid)) {
-        this.remove(uid);
-      }
+    if (this.currentAudioElement) {
+      await this.currentAudioElement.play();
     }
-
-    for (const member of active) {
-      if (!this.peers.has(member.uid)) {
-        void this.connect(member).catch(() => {
-          if (!this.stopped) {
-            this.fail("Couldn't connect voice. Rejoin to retry.");
-          }
-        });
-      }
-    }
-
-    this.report();
   }
 
-  private async connect(member: { uid: string; sid: string }) {
-    const local = this.stream;
-    if (!local || this.stopped) return;
-
-    const caller = this.uid < member.uid;
-    const pair = caller
-      ? [this.sid, member.sid]
-      : [member.sid, this.sid];
-
-    const ref = doc(
-      this.db,
-      "matches",
-      this.matchId,
-      "rtc",
-      `pair_${pair.join("_")}`,
-    );
-
-    const pc = new RTCPeerConnection(ICE);
-    const audio = document.createElement("audio");
-    audio.autoplay = true;
-    audio.setAttribute("playsinline", "");
-    document.body.appendChild(audio);
-
-    const peer: Peer = {
-      sid: member.sid,
-      pc,
-      audio,
-      off: [],
-      timer: setTimeout(() => {
-        if (pc.connectionState !== "connected" && !this.stopped) {
-          this.fail("Voice timed out. Rejoin or try another network.");
-        }
-      }, 30_000),
-    };
-
-    this.peers.set(member.uid, peer);
-
-    const current = () =>
-      !this.stopped && this.peers.get(member.uid) === peer;
-
-    const fail = () => {
-      if (current()) {
-        this.fail("Voice connection lost. Rejoin to retry.");
-      }
-    };
-
-    local.getTracks().forEach((track) => {
-      track.enabled = !this.muted;
-      pc.addTrack(track, local);
+  private blobToBase64(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === "string") resolve(reader.result);
+        else reject(new Error("Failed to encode audio"));
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
     });
-
-    pc.ontrack = (event) => {
-      audio.srcObject =
-        event.streams[0] ?? new MediaStream([event.track]);
-
-      void audio.play().catch(() => {
-        if (current()) this.playbackBlocked();
-      });
-    };
-
-    let disconnectTimer: ReturnType<typeof setTimeout> | undefined;
-
-    pc.onconnectionstatechange = () => {
-      if (!current()) return;
-
-      if (pc.connectionState === "connected") {
-        clearTimeout(peer.timer);
-        clearTimeout(disconnectTimer);
-      }
-
-      if (pc.connectionState === "failed") {
-        fail();
-      }
-
-      if (pc.connectionState === "disconnected") {
-        disconnectTimer = setTimeout(() => {
-          if (pc.connectionState === "disconnected") {
-            fail();
-          }
-        }, 8_000);
-      }
-
-      this.report();
-    };
-
-    peer.off.push(() => clearTimeout(disconnectTimer));
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate && current()) {
-        void addDoc(
-          collection(
-            ref,
-            caller ? "callerCandidates" : "calleeCandidates",
-          ),
-          event.candidate.toJSON(),
-        ).catch(fail);
-      }
-    };
-
-    const pending: RTCIceCandidateInit[] = [];
-
-    const flush = async () => {
-      while (
-        pending.length &&
-        current() &&
-        pc.remoteDescription
-      ) {
-        const candidate = pending.shift();
-        if (candidate) {
-          await pc.addIceCandidate(candidate);
-        }
-      }
-    };
-
-    peer.off.push(
-      onSnapshot(
-        collection(
-          ref,
-          caller ? "calleeCandidates" : "callerCandidates",
-        ),
-        (snapshot) => {
-          snapshot.docChanges()
-            .filter((change) => change.type === "added")
-            .forEach((change) => {
-              pending.push(change.doc.data() as RTCIceCandidateInit);
-            });
-
-          void flush().catch(fail);
-        },
-        fail,
-      ),
-    );
-
-    let handling = false;
-
-    peer.off.push(
-      onSnapshot(
-        ref,
-        (snapshot) => {
-          const data = snapshot.data();
-
-          if (
-            !current() ||
-            handling ||
-            pc.remoteDescription ||
-            !(caller ? data?.answer : data?.offer)
-          ) {
-            return;
-          }
-
-          handling = true;
-
-          void (async () => {
-            await pc.setRemoteDescription(
-              caller ? data.answer : data.offer,
-            );
-
-            if (!current()) return;
-            await flush();
-
-            if (!caller) {
-              const answer = await pc.createAnswer();
-
-              if (!current()) return;
-
-              await pc.setLocalDescription(answer);
-
-              if (current()) {
-                await setDoc(
-                  ref,
-                  {
-                    answer: {
-                      type: answer.type,
-                      sdp: answer.sdp ?? "",
-                    },
-                  },
-                  { merge: true },
-                );
-              }
-            }
-          })().catch(fail);
-        },
-        fail,
-      ),
-    );
-
-    if (caller) {
-      const offer = await pc.createOffer();
-
-      if (!current()) return;
-
-      await pc.setLocalDescription(offer);
-
-      if (current()) {
-        await setDoc(
-          ref,
-          {
-            kind: "pair",
-            offer: {
-              type: offer.type,
-              sdp: offer.sdp ?? "",
-            },
-          },
-          { merge: true },
-        );
-      }
-    }
-  }
-
-  private remove(uid: string) {
-    const peer = this.peers.get(uid);
-    if (!peer) return;
-
-    this.peers.delete(uid);
-    clearTimeout(peer.timer);
-    peer.off.forEach((unsubscribe) => unsubscribe());
-
-    peer.pc.onconnectionstatechange = null;
-    peer.pc.ontrack = null;
-    peer.pc.onicecandidate = null;
-    peer.pc.close();
-
-    peer.audio.pause();
-    peer.audio.srcObject = null;
-    peer.audio.remove();
   }
 
   stop() {
     this.stopped = true;
-    this.off?.();
-    this.off = null;
 
-    if (this.heartbeat) {
-      clearInterval(this.heartbeat);
+    if (this.recordTimeout) clearTimeout(this.recordTimeout);
+    if (this.heartbeat) clearInterval(this.heartbeat);
+
+    if (this.isRecording()) {
+      try {
+        this.recorder?.stop();
+      } catch {}
+    }
+    this.recorder = null;
+
+    if (this.stream) {
+      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream = null;
     }
 
-    for (const uid of this.peers.keys()) {
-      this.remove(uid);
+    if (this.currentAudioElement) {
+      this.currentAudioElement.pause();
+      this.currentAudioElement = null;
     }
 
-    this.stream?.getTracks().forEach((track) => {
-      track.onended = null;
-      track.stop();
-    });
+    this.offPresence?.();
+    this.offBursts?.();
+    this.onSpeakerChange?.(null);
 
-    this.stream = null;
-
-    if (this.published) {
-      void deleteDoc(this.memberRef()).catch(() => {});
-    }
+    void deleteDoc(this.memberRef()).catch(() => {});
   }
 }
