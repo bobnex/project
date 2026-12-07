@@ -28,7 +28,7 @@ import {
   FlameKindling,
 } from "lucide-react";
 
-export const Route = createFileRoute("/_player/entity")({
+export const Route = createFileRoute("/_player/identity")({
   component: EntityStudioPage,
   head: () => ({
     meta: [

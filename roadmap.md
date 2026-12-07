@@ -11,6 +11,7 @@
 - [ ] Activate trusted clan operations: requires a Firebase service-account secret and owner deployment of additive restrictive rules.
 
 Current request:
+- [ ] Add expressive, responsive platform-wide motion to the shared layout, navigation, controls and cards; respect reduced-motion settings.
 - [x] Keep the existing Clan page as the destination instead of Avatar Studio; preserve all Clan features and navigation.
 - Add bank-transfer Juvora coin requests, atomic admin approvals, cosmetics shop and player customizer; verify and document Firebase security deployment requirements.
 - Repair rank updates, ranked settings and the admin AI question generator; verify affected rules and flows.

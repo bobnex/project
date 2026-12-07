@@ -23,3 +23,4 @@
 - Ranked RP/tier/placement math stays pure in `src/lib/ranked.ts`; admin-tunable values live at Firestore `settings/ranked` via `ranked-store.ts` — keeps rules unit-testable and changeable without code edits.
 - Payment details and battle sponsors live on Firestore `settings/app` (`payment`, `sponsors`), normalized in `src/lib/payment.ts`; signed-out sign-up already reads that doc, and admins edit it without code changes.
 - A battle or tournament course selection is one or more courses, stored in the `subject` field as `"all"` or a comma-joined list, and only ever read/written through the pure helpers in `src/lib/course-pick.ts` — old single-course and `"all"` documents keep working, and the selection rules stay unit-testable.
+- Platform motion belongs in shared design-system CSS and shared shell triggers, uses semantic color tokens, and honors reduced-motion preferences so effects remain consistent and accessible.

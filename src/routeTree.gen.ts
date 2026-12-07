@@ -22,10 +22,12 @@ import { Route as PlayerAdminRouteImport } from './routes/_player.admin'
 import { Route as PlayerBattleRouteImport } from './routes/_player.battle'
 import { Route as PlayerClansRouteImport } from './routes/_player.clans'
 import { Route as PlayerCoursesRouteImport } from './routes/_player.courses'
+import { Route as PlayerEntityRouteImport } from './routes/_player.entity'
 import { Route as PlayerFriendsRouteImport } from './routes/_player.friends'
 import { Route as PlayerGhostRouteImport } from './routes/_player.ghost'
 import { Route as PlayerHelpRouteImport } from './routes/_player.help'
 import { Route as PlayerHomeRouteImport } from './routes/_player.home'
+import { Route as PlayerIdentityRouteImport } from './routes/_player.identity'
 import { Route as PlayerNotificationsRouteImport } from './routes/_player.notifications'
 import { Route as PlayerProfileRouteImport } from './routes/_player.profile'
 import { Route as PlayerRankingsRouteImport } from './routes/_player.rankings'
@@ -104,6 +106,11 @@ const PlayerCoursesRoute = PlayerCoursesRouteImport.update({
   path: '/courses',
   getParentRoute: () => PlayerRoute,
 } as any)
+const PlayerEntityRoute = PlayerEntityRouteImport.update({
+  id: '/entity',
+  path: '/entity',
+  getParentRoute: () => PlayerRoute,
+} as any)
 const PlayerFriendsRoute = PlayerFriendsRouteImport.update({
   id: '/friends',
   path: '/friends',
@@ -122,6 +129,11 @@ const PlayerHelpRoute = PlayerHelpRouteImport.update({
 const PlayerHomeRoute = PlayerHomeRouteImport.update({
   id: '/home',
   path: '/home',
+  getParentRoute: () => PlayerRoute,
+} as any)
+const PlayerIdentityRoute = PlayerIdentityRouteImport.update({
+  id: '/identity',
+  path: '/identity',
   getParentRoute: () => PlayerRoute,
 } as any)
 const PlayerNotificationsRoute = PlayerNotificationsRouteImport.update({
@@ -205,10 +217,12 @@ export interface FileRoutesByFullPath {
   '/battle': typeof PlayerBattleRoute
   '/clans': typeof PlayerClansRoute
   '/courses': typeof PlayerCoursesRoute
+  '/entity': typeof PlayerEntityRoute
   '/friends': typeof PlayerFriendsRoute
   '/ghost': typeof PlayerGhostRoute
   '/help': typeof PlayerHelpRoute
   '/home': typeof PlayerHomeRoute
+  '/identity': typeof PlayerIdentityRoute
   '/notifications': typeof PlayerNotificationsRoute
   '/profile': typeof PlayerProfileRoute
   '/rankings': typeof PlayerRankingsRoute
@@ -236,10 +250,12 @@ export interface FileRoutesByTo {
   '/battle': typeof PlayerBattleRoute
   '/clans': typeof PlayerClansRoute
   '/courses': typeof PlayerCoursesRoute
+  '/entity': typeof PlayerEntityRoute
   '/friends': typeof PlayerFriendsRoute
   '/ghost': typeof PlayerGhostRoute
   '/help': typeof PlayerHelpRoute
   '/home': typeof PlayerHomeRoute
+  '/identity': typeof PlayerIdentityRoute
   '/notifications': typeof PlayerNotificationsRoute
   '/profile': typeof PlayerProfileRoute
   '/rankings': typeof PlayerRankingsRoute
@@ -269,10 +285,12 @@ export interface FileRoutesById {
   '/_player/battle': typeof PlayerBattleRoute
   '/_player/clans': typeof PlayerClansRoute
   '/_player/courses': typeof PlayerCoursesRoute
+  '/_player/entity': typeof PlayerEntityRoute
   '/_player/friends': typeof PlayerFriendsRoute
   '/_player/ghost': typeof PlayerGhostRoute
   '/_player/help': typeof PlayerHelpRoute
   '/_player/home': typeof PlayerHomeRoute
+  '/_player/identity': typeof PlayerIdentityRoute
   '/_player/notifications': typeof PlayerNotificationsRoute
   '/_player/profile': typeof PlayerProfileRoute
   '/_player/rankings': typeof PlayerRankingsRoute
@@ -302,10 +320,12 @@ export interface FileRouteTypes {
     | '/battle'
     | '/clans'
     | '/courses'
+    | '/entity'
     | '/friends'
     | '/ghost'
     | '/help'
     | '/home'
+    | '/identity'
     | '/notifications'
     | '/profile'
     | '/rankings'
@@ -333,10 +353,12 @@ export interface FileRouteTypes {
     | '/battle'
     | '/clans'
     | '/courses'
+    | '/entity'
     | '/friends'
     | '/ghost'
     | '/help'
     | '/home'
+    | '/identity'
     | '/notifications'
     | '/profile'
     | '/rankings'
@@ -365,10 +387,12 @@ export interface FileRouteTypes {
     | '/_player/battle'
     | '/_player/clans'
     | '/_player/courses'
+    | '/_player/entity'
     | '/_player/friends'
     | '/_player/ghost'
     | '/_player/help'
     | '/_player/home'
+    | '/_player/identity'
     | '/_player/notifications'
     | '/_player/profile'
     | '/_player/rankings'
@@ -489,6 +513,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PlayerCoursesRouteImport
       parentRoute: typeof PlayerRoute
     }
+    '/_player/entity': {
+      id: '/_player/entity'
+      path: '/entity'
+      fullPath: '/entity'
+      preLoaderRoute: typeof PlayerEntityRouteImport
+      parentRoute: typeof PlayerRoute
+    }
     '/_player/friends': {
       id: '/_player/friends'
       path: '/friends'
@@ -515,6 +546,13 @@ declare module '@tanstack/react-router' {
       path: '/home'
       fullPath: '/home'
       preLoaderRoute: typeof PlayerHomeRouteImport
+      parentRoute: typeof PlayerRoute
+    }
+    '/_player/identity': {
+      id: '/_player/identity'
+      path: '/identity'
+      fullPath: '/identity'
+      preLoaderRoute: typeof PlayerIdentityRouteImport
       parentRoute: typeof PlayerRoute
     }
     '/_player/notifications': {
@@ -616,10 +654,12 @@ interface PlayerRouteChildren {
   PlayerBattleRoute: typeof PlayerBattleRoute
   PlayerClansRoute: typeof PlayerClansRoute
   PlayerCoursesRoute: typeof PlayerCoursesRoute
+  PlayerEntityRoute: typeof PlayerEntityRoute
   PlayerFriendsRoute: typeof PlayerFriendsRoute
   PlayerGhostRoute: typeof PlayerGhostRoute
   PlayerHelpRoute: typeof PlayerHelpRoute
   PlayerHomeRoute: typeof PlayerHomeRoute
+  PlayerIdentityRoute: typeof PlayerIdentityRoute
   PlayerNotificationsRoute: typeof PlayerNotificationsRoute
   PlayerProfileRoute: typeof PlayerProfileRoute
   PlayerRankingsRoute: typeof PlayerRankingsRoute
@@ -640,10 +680,12 @@ const PlayerRouteChildren: PlayerRouteChildren = {
   PlayerBattleRoute: PlayerBattleRoute,
   PlayerClansRoute: PlayerClansRoute,
   PlayerCoursesRoute: PlayerCoursesRoute,
+  PlayerEntityRoute: PlayerEntityRoute,
   PlayerFriendsRoute: PlayerFriendsRoute,
   PlayerGhostRoute: PlayerGhostRoute,
   PlayerHelpRoute: PlayerHelpRoute,
   PlayerHomeRoute: PlayerHomeRoute,
+  PlayerIdentityRoute: PlayerIdentityRoute,
   PlayerNotificationsRoute: PlayerNotificationsRoute,
   PlayerProfileRoute: PlayerProfileRoute,
   PlayerRankingsRoute: PlayerRankingsRoute,
